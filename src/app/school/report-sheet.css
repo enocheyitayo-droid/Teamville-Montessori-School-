@@ -134,7 +134,7 @@
 .sp-report-settings .sp-button{min-height:44px}
 /* One A4 page per report: narrower page margins for report cards only, tighter print spacing. */
 .rc-banner{color:#fff!important}
-@page report{size:A4;margin:8mm 9mm}
+@page report{size:A4;margin:0}
 @media print{
  .sp-report-page{page:report}
  .rc{font-size:8.5pt;line-height:1.25}
@@ -168,3 +168,6 @@
 .sp-passport-list select{min-height:40px;font-size:15px;max-width:100%}
 .sp-passport-list small{font-size:12px;color:#2f6b45}
 .sp-passport-warn{color:#9a3412!important}
+
+/* Page margin is 0 so the browser prints no date/URL; keep the spacing inside each report page. */
+@media print{.sp-report-page{padding:8mm 9mm;box-sizing:border-box}}

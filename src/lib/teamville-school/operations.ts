@@ -13,4 +13,4 @@ export function billBalance(bill:FeeBill,payments:FeePayment[]){return bill.void
 export function validTerm(value:unknown){const n=Number(value);return Number.isInteger(n)&&n>=1&&n<=3?n:null;}
 export function validDate(value:unknown){const text=String(value??'');return /^\d{4}-\d{2}-\d{2}$/.test(text)&&!Number.isNaN(Date.parse(text))&&new Date(text).toISOString().slice(0,10)===text?text:null;}
 
-export function feeMethodLabel(method:string){return method==='opening_record'?'School-confirmed opening payment':method.replace('_',' ');}
+export function feeMethodLabel(method:string){if(method==='opening_record')return 'School-confirmed opening payment';const label=method.replace(/_/g,' ');return method==='pos'?'POS':label.charAt(0).toUpperCase()+label.slice(1);}
