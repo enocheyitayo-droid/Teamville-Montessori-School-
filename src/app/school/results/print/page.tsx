@@ -12,11 +12,32 @@ const stateLabel:Record<string,string>={draft:'Teacher still entering',returned:
 export default async function PrintReports({searchParams}:{searchParams:Promise<{q?:string}>}){
  const {client,member}=await requireSchoolAccount(),search=((await searchParams).q||'').trim().slice(0,80);
  if(!['admin','teacher'].includes(member.role))notFound();
- const result=await client.from('teamville_term_cycles').select('id,class_name,term,kind,state').eq('session',currentSchoolSession).order('term');
- if(result.error)throw new Error('Unable to load report sheets.');
- const cycles=result.data as Pick<TermCycle,'id'|'class_name'|'term'|'kind'|'state'>[];
- const terms=[...new Set(cycles.map(c=>c.term))].sort();
- const order=(name:string)=>{const i=schoolClassOptions.indexOf(name);return i<0?99:i;};
+ const [result,rosterAll,access]=await Promise.all([
+  client.from('teamville_term_cycles').select('id,class_name,term,kind,state,subjects').eq('session',currentSchoolSession).order('term'),
+  client.from('teamville_pupils').select('id,current_class').eq('enrolment_status','active'),
+  client.from('teamville_class_access').select('class_name,teamville_members!teamville_class_access_teacher_id_fkey(name,active)'),
+ ]);
+ if(result.error||rosterAll.error)throw new Error('Unable to load report sheets.');
+ const cycles=result.data as Pick<TermCycle,'id'|'class_name'|'term'|'kind'|'state'|'subjects'>[];
+ const marks=cycles.length?await client.from('teamville_term_marks').select('cycle_id,pupil_id,midterm,exam').in('cycle_id',cycles.map(c=>c.id)):{data:[],error:null};
+ if(marks.error)throw new Error('Unable to load report progress.');
+ // Every class with pupils is listed, even before its teacher opens a results sheet.
+ const display=['Preschool','Nursery 1','Nursery 2','LDC 1','LDC 2','Grade 1','Grade 2','Grade 3','Grade 4','Grade 5'];
+ const rank=(name:string)=>{const i=display.indexOf(name);return i<0?99:i;};
+ const pupilsIn=(name:string)=>(rosterAll.data||[]).filter(p=>p.current_class===name).map(p=>p.id as string);
+ const allClasses=[...new Set([...schoolClassOptions.filter(c=>pupilsIn(c).length),...cycles.map(c=>c.class_name)])].sort((a,b)=>rank(a)-rank(b)||a.localeCompare(b));
+ const terms=[...new Set([1,...cycles.map(c=>c.term)])].sort();
+ // Class teachers (admins see all classes; a teacher's own view may only list their classes).
+ const teachers=new Map<string,string[]>();
+ if(!access.error)for(const row of (access.data||[]) as {class_name:string;teamville_members:{name:string;active:boolean}|{name:string;active:boolean}[]|null}[]){
+  const people=[row.teamville_members].flat().filter((m):m is {name:string;active:boolean}=>!!m&&m.active);
+  if(people.length)teachers.set(row.class_name,[...(teachers.get(row.class_name)||[]),...people.map(m=>m.name)]);
+ }
+ const progress=(c:{id:string;class_name:string;kind:string;subjects:string[]})=>{
+  const ids=new Set(pupilsIn(c.class_name)),rows=(marks.data||[]).filter(m=>m.cycle_id===c.id&&ids.has(m.pupil_id as string)&&(c.kind==='exam'?m.exam!=null:m.midterm!=null));
+  const perPupil=new Map<string,number>();for(const m of rows)perPupil.set(m.pupil_id as string,(perPupil.get(m.pupil_id as string)||0)+1);
+  return {entered:rows.length,needed:ids.size*c.subjects.length,complete:[...perPupil.values()].filter(n=>n>=c.subjects.length).length,pupils:ids.size};
+ };
  // Pupil search: every word typed must appear in the name or admission number (any order, any case).
  let found:{id:string;name:string;current_class:string|null;admission_number:string|null}[]=[];
  if(search){
@@ -41,15 +62,17 @@ export default async function PrintReports({searchParams}:{searchParams:Promise<
     <div className="sp-print-row"><Link href={`/school/pupils/${p.id}#student-reports`}>Past years’ reports →</Link></div>
    </article>;})}</div>}
   </section>
-  {!terms.length&&<p className="sp-empty">No class has started entering results yet.</p>}
-  {terms.map(term=>{const classes=[...new Set(cycles.filter(c=>c.term===term).map(c=>c.class_name))].sort((a,b)=>order(a)-order(b)||a.localeCompare(b));return <section key={term} className="sp-panel">
+  {terms.map(term=><section key={term} className="sp-panel">
    <h2>Term {term}</h2>
-   <div className="sp-print-classes">{classes.map(name=><article key={name} className="sp-print-class">
+   <p className="sp-small">A report card appears once a pupil has marks in every subject. The class reaches you for approval when the teacher presses <strong>Submit</strong>.</p>
+   <div className="sp-print-classes">{allClasses.map(name=><article key={name} className="sp-print-class">
     <h3>{name}</h3>
+    <p className="sp-print-teacher">{teachers.get(name)?.length?`Teacher: ${teachers.get(name)!.join(', ')}`:'No teacher assigned'}</p>
     {(['midterm','exam'] as const).map(kind=>{const c=cycles.find(x=>x.term===term&&x.class_name===name&&x.kind===kind);const label=kind==='midterm'?'Midterm reports':'Final reports';
-     return c?<div key={kind} className="sp-print-row"><Link className="sp-button sp-secondary" href={`/school/results/reports?cycle=${c.id}`}>{label}</Link><small>{stateLabel[c.state]||c.state}</small></div>
-      :<div key={kind} className="sp-print-row"><span className="sp-button sp-secondary" aria-disabled="true">{label}</span><small>Not started</small></div>;})}
+     if(!c)return <div key={kind} className="sp-print-row"><span className="sp-button sp-secondary" aria-disabled="true">{label}</span><small>Not started · teacher hasn’t opened this sheet</small></div>;
+     const p=progress(c);
+     return <div key={kind} className="sp-print-row"><Link className="sp-button sp-secondary" href={`/school/results/reports?cycle=${c.id}`}>{label}</Link><small>{stateLabel[c.state]||c.state} · {p.entered} of {p.needed} marks · {p.complete} of {p.pupils} reports ready</small></div>;})}
    </article>)}</div>
-  </section>;})}
+  </section>)}
  </main>;
 }
