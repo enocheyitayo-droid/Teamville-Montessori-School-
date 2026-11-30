@@ -1,10 +1,12 @@
 import type {SchoolPupil} from './model';
 export type TermKind='midterm'|'exam';
 export type TermRules={session:string;term:number;ca_max:number;exam_max:number;midterm_max:number;bands:{grade:string;min:number}[]};
-export type TermCycle={id:string;class_name:string;session:string;term:number;kind:TermKind;subjects:string[];state:string;review_note:string|null;current_run:string|null;midterm_max?:number};
-export type TermMark={cycle_id:string;pupil_id:string;subject:string;ca:number|null;exam:number|null;midterm:number|null};
+export type TermCycle={id:string;class_name:string;session:string;term:number;kind:TermKind;subjects:string[];state:string;review_note:string|null;current_run:string|null;midterm_max?:number;format?:'legacy'|'ca3'};
+export type TermMark={cycle_id:string;pupil_id:string;subject:string;ca:number|null;exam:number|null;midterm:number|null;ca1?:number|null;ca2?:number|null;ca3?:number|null};
+export type CaParts=Record<string,{ca1:number|null;ca2:number|null;ca3:number|null}>;
+export type SubjectStatsPayload=Record<string,{average:number;position:number}>;
 export type SubjectResult={subject:string;ca:number|null;exam:number|null;midterm:number|null;total:number;grade:string};
-export type PupilReport={teacher_feedback?:Record<string,string>;pupil_name:string;admission_number:string|null;class_name:string;session:string;term:number;kind:TermKind;subjects:SubjectResult[];total:number;maximum:number;average:number;grade:string;ca_max:number;exam_max:number;midterm_max:number;raw_total?:number;raw_maximum?:number;bands:TermRules['bands'];position?:number;ranked_pupils?:number;cohort_pupils?:number;provisional?:boolean;version?:number};
+export type PupilReport={format?:'legacy'|'ca3';ca_parts?:CaParts;class_teachers?:string[];subject_stats?:SubjectStatsPayload;teacher_feedback?:Record<string,string>;pupil_name:string;admission_number:string|null;class_name:string;session:string;term:number;kind:TermKind;subjects:SubjectResult[];total:number;maximum:number;average:number;grade:string;ca_max:number;exam_max:number;midterm_max:number;raw_total?:number;raw_maximum?:number;bands:TermRules['bands'];position?:number;ranked_pupils?:number;cohort_pupils?:number;provisional?:boolean;version?:number};
 export type ReportSnapshot={id:string;run_id:string;pupil_id:string;payload:PupilReport};
 const round=(n:number)=>Math.round((n+Number.EPSILON)*100)/100;
 export function resultGrade(score:number,bands:TermRules['bands']){return [...bands].sort((a,b)=>Number(b.min)-Number(a.min)).find(b=>score>=Number(b.min))?.grade || '—';}

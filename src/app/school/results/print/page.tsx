@@ -4,18 +4,20 @@ import {SchoolLink as Link} from '@/components/school-link';
 import {requireSchoolAccount} from '@/lib/teamville-school/auth';
 import {currentSchoolSession,readablePupilName,schoolClassOptions} from '@/lib/teamville-school/model';
 import type {TermCycle} from '@/lib/teamville-school/term-results';
+import {saveReportSettings} from '@/lib/teamville-school/report-actions';
 
 export const metadata: Metadata = {title: 'Print reports'};
 const stateLabel:Record<string,string>={draft:'Teacher still entering',returned:'Returned to teacher',submitted:'Submitted · awaiting approval',published:'Published to families'};
 
 // One place to print every class's report cards. Teachers see only their own classes (RLS).
-export default async function PrintReports({searchParams}:{searchParams:Promise<{q?:string}>}){
- const {client,member}=await requireSchoolAccount(),search=((await searchParams).q||'').trim().slice(0,80);
+export default async function PrintReports({searchParams}:{searchParams:Promise<{q?:string;settingsSaved?:string;error?:string}>}){
+ const {client,member}=await requireSchoolAccount(),sp=await searchParams,search=(sp.q||'').trim().slice(0,80);
  if(!['admin','teacher'].includes(member.role))notFound();
- const [result,rosterAll,access]=await Promise.all([
+ const [result,rosterAll,access,settingsRows]=await Promise.all([
   client.from('teamville_term_cycles').select('id,class_name,term,kind,state,subjects').eq('session',currentSchoolSession).order('term'),
   client.from('teamville_pupils').select('id,current_class').eq('enrolment_status','active'),
   client.from('teamville_class_access').select('class_name,teamville_members!teamville_class_access_teacher_id_fkey(name,active)'),
+  client.from('teamville_report_settings').select('term,head_name,term_end,next_term').eq('session',currentSchoolSession),
  ]);
  if(result.error||rosterAll.error)throw new Error('Unable to load report sheets.');
  const cycles=result.data as Pick<TermCycle,'id'|'class_name'|'term'|'kind'|'state'|'subjects'>[];
@@ -62,8 +64,18 @@ export default async function PrintReports({searchParams}:{searchParams:Promise<
     <div className="sp-print-row"><Link href={`/school/pupils/${p.id}#student-reports`}>Past years’ reports →</Link></div>
    </article>;})}</div>}
   </section>
-  {terms.map(term=><section key={term} className="sp-panel">
+  {sp.settingsSaved&&<p role="status" className="sp-success">Report details saved. They now appear on every report card for that term.</p>}
+  {sp.error==='settings'&&<p role="alert" className="sp-alert">Report details could not be saved. Please check the dates and try again.</p>}
+  {terms.map(term=>{const st=((settingsRows.error?[]:settingsRows.data)||[]).find((x:{term:number})=>x.term===term) as {head_name?:string|null;term_end?:string|null;next_term?:string|null}|undefined;return <section key={term} className="sp-panel">
    <h2>Term {term}</h2>
+   {member.role==='admin'&&<form action={saveReportSettings} className="sp-report-settings">
+    <input type="hidden" name="term" value={term}/>
+    <h3>Shown on every Term {term} report card</h3>
+    <label>Head of school’s name<input name="head_name" maxLength={120} defaultValue={st?.head_name??''} placeholder="e.g. Mrs A. Adeyemi"/></label>
+    <label>End of term<input type="date" name="term_end" defaultValue={st?.term_end??''}/></label>
+    <label>Next term begins<input type="date" name="next_term" defaultValue={st?.next_term??''}/></label>
+    <button className="sp-button sp-secondary">Save report details</button>
+   </form>}
    <p className="sp-small">A report card appears once a pupil has marks in every subject. The class reaches you for approval when the teacher presses <strong>Submit</strong>.</p>
    <div className="sp-print-classes">{allClasses.map(name=><article key={name} className="sp-print-class">
     <h3>{name}</h3>
@@ -73,6 +85,6 @@ export default async function PrintReports({searchParams}:{searchParams:Promise<
      const p=progress(c);
      return <div key={kind} className="sp-print-row"><Link className="sp-button sp-secondary" href={`/school/results/reports?cycle=${c.id}`}>{label}</Link><small>{stateLabel[c.state]||c.state} · {p.entered} of {p.needed} marks · {p.complete} of {p.pupils} reports ready</small></div>;})}
    </article>)}</div>
-  </section>)}
+  </section>;})}
  </main>;
 }

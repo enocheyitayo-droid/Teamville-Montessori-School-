@@ -85,3 +85,22 @@
   .sp-report-page .sp-report-foot { margin-top: 6px; font-size: 7.5pt; }
   .sp-report-page .sp-report-foot p { margin: 2px 0; }
 }
+/* School template entry: CA1-CA3 rows and 5-1 ratings. Phone first. */
+.sp-ca-row{display:grid;gap:6px;padding:.65rem 0;border-bottom:1px solid #dce2eb}
+.sp-ca-row[hidden]{display:none}
+.sp-ca-row strong{font-size:.9rem;overflow-wrap:anywhere}
+.sp-ca-inputs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) 3.6rem;gap:6px;align-items:end}
+.sp-ca-inputs label{display:flex;flex-direction:column;gap:2px;font-size:.72rem;color:#465771;font-weight:600}
+.sp-ca-inputs input{box-sizing:border-box;width:100%;min-height:44px;border:1px solid #8793a5;border-radius:.5rem;padding:.4rem .5rem;font-size:16px;background:#fff;color:#182b45}
+.sp-ca-total{display:flex;align-items:baseline;justify-content:center;gap:2px;min-height:44px;align-items:center;font-weight:700;color:#182b45;background:#eef2f7;border-radius:.5rem}
+.sp-ca-total small{font-weight:400;color:#56667a}
+.sp-rate-all{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:.6rem 0}
+.sp-rate-all span{font-size:.85rem;color:#465771;margin-right:4px}
+.sp-rate-all .sp-button{min-width:44px;min-height:40px;padding:0 10px}
+.sp-rate-list{display:grid;gap:2px}
+.sp-rate-row{display:flex;align-items:center;justify-content:space-between;gap:10px;border:0;border-bottom:1px solid #dce2eb;margin:0;padding:.5rem 0}
+.sp-rate-row legend{float:left;font-weight:600;font-size:.9rem;padding:0;overflow-wrap:anywhere;max-width:45%}
+.sp-rate-buttons{display:grid;grid-template-columns:repeat(5,40px);gap:4px;margin-left:auto}
+.sp-rate-buttons button{min-height:40px;border:1px solid #9aa8ba;border-radius:.45rem;background:#fff;color:#182b45;font-weight:600;cursor:pointer}
+.sp-rate-buttons button[aria-pressed="true"]{background:#234873;border-color:#234873;color:#fff}
+@media(max-width:400px){.sp-rate-buttons{grid-template-columns:repeat(5,36px)}.sp-rate-buttons button{min-height:38px}}

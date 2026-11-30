@@ -1,5 +1,6 @@
 import {SchoolSubmit} from '@/components/school-submit';
 import {saveTeacherFeedback} from '@/lib/teamville-school/result-actions';
+import {CommentField} from './report-entry';
 
 export const teacherHabits = ['Punctuality', 'Class participation', 'Conduct', 'Homework'] as const;
 const ratings = ['Very good', 'Good', 'Needs support'];
@@ -35,18 +36,20 @@ export function TeacherFeedbackFields({feedback = {}}:{feedback?: Record<string,
  </>;
 }
 
-export function TeacherFeedbackEditor({cycle,pupil,name,kind,feedback,saved}:{
- cycle:string;pupil:string;name:string;kind:'midterm'|'exam';feedback:Record<string,string>;saved:boolean;
+export function TeacherFeedbackEditor({cycle,pupil,name,kind,feedback,saved,template=false,suggestion}:{
+ cycle:string;pupil:string;name:string;kind:'midterm'|'exam';feedback:Record<string,string>;saved:boolean;template?:boolean;suggestion?:string;
 }) {
  return <section id="teacher-feedback" className="sp-feedback sp-no-print">
   <header className="sp-feedback-header">
-   <h2>Teacher comments</h2>
+   <h2>{template?'Class teacher’s comment':'Teacher comments'}</h2>
    <p>{name} · {kind === 'midterm' ? 'Midterm report' : 'Final report'}</p>
   </header>
   <form key={cycle + pupil + JSON.stringify(feedback)} action={saveTeacherFeedback}>
    <input name="cycle" type="hidden" value={cycle}/>
    <input name="pupil" type="hidden" value={pupil}/>
-   <TeacherFeedbackFields feedback={feedback}/>
+   {template
+    ? <CommentField name="comment" label="Class teacher’s comment" defaultValue={feedback.comment} suggestion={suggestion}/>
+    : <TeacherFeedbackFields feedback={feedback}/>}
    <div className="sp-feedback-save">
     <span role="status">{saved ? 'Draft comment saved' : ''}</span>
     <SchoolSubmit pendingLabel="Saving…">Save draft comment</SchoolSubmit>

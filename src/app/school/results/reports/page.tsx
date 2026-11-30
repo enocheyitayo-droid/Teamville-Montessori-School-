@@ -6,7 +6,7 @@ import {requireSchoolAccount} from '@/lib/teamville-school/auth';
 import {validMemberId} from '@/lib/teamville-school/access-input';
 import {readablePupilName,schoolPupilColumns,type SchoolPupil} from '@/lib/teamville-school/model';
 import {makePupilReport,rankPupilReports,type PupilReport,type ReportSnapshot,type TermCycle,type TermMark,type TermRules} from '@/lib/teamville-school/term-results';
-import {SchoolReportSheet} from '../../_components/report-sheet';
+import {SchoolReportSheet,type ReportSettings} from '../../_components/report-sheet';
 import {attendanceSummary,subjectClassStats} from '@/lib/teamville-school/report-extras';
 
 export const metadata: Metadata = {title: 'Pupil reports'};
@@ -21,26 +21,35 @@ export default async function PupilReportDownloads({searchParams}:{searchParams:
  const c=await client.from('teamville_term_cycles').select('*').eq('id',cycleId).maybeSingle();
  if(c.error||!c.data)notFound();
  const cycle=c.data as TermCycle,published=cycle.state==='published'&&cycle.current_run;
- const [p,m,r,f,snaps]=await Promise.all([
-  client.from('teamville_pupils').select(schoolPupilColumns).eq('current_class',cycle.class_name).eq('current_session',cycle.session).eq('enrolment_status','active').order('name'),
+ const midCycle=cycle.format==='ca3'&&cycle.kind==='exam'?await client.from('teamville_term_cycles').select('id').eq('class_name',cycle.class_name).eq('session',cycle.session).eq('term',cycle.term).eq('kind','midterm').maybeSingle():{data:cycle.format==='ca3'?{id:cycle.id}:null,error:null};
+ const [p,m,r,f,snaps,partsRows,settingsRow,access]=await Promise.all([
+  client.from('teamville_pupils').select(schoolPupilColumns+',gender').eq('current_class',cycle.class_name).eq('current_session',cycle.session).eq('enrolment_status','active').order('name'),
   client.from('teamville_term_marks').select('*').eq('cycle_id',cycle.id),
   client.from('teamville_term_rules').select('*').eq('session',cycle.session).eq('term',cycle.term).single(),
   client.from('teamville_report_feedback').select('pupil_id,feedback').eq('cycle_id',cycle.id),
   published?client.from('teamville_report_snapshots').select('*').eq('run_id',cycle.current_run):Promise.resolve({data:[],error:null}),
+  midCycle.data?client.from('teamville_term_marks').select('pupil_id,subject,ca1,ca2,ca3').eq('cycle_id',midCycle.data.id):Promise.resolve({data:[],error:null}),
+  client.from('teamville_report_settings').select('head_name,term_end,next_term').eq('session',cycle.session).eq('term',cycle.term).maybeSingle(),
+  client.from('teamville_class_access').select('teamville_members!teamville_class_access_teacher_id_fkey(name,active,role)').eq('class_name',cycle.class_name),
  ]);
  if(p.error||m.error||r.error||f.error||snaps.error)throw new Error('Unable to load pupil reports.');
- const pupils=p.data as SchoolPupil[],rules=r.data as TermRules;
+ const pupils=p.data as unknown as (SchoolPupil&{gender?:string|null})[],rules=r.data as TermRules;
+ // Optional extras: a failed read leaves those parts of the card blank rather than breaking the download.
+ const parts=(partsRows.error?[]:partsRows.data||[]) as {pupil_id:string;subject:string;ca1:number|null;ca2:number|null;ca3:number|null}[];
+ const caParts=(id:string)=>Object.fromEntries(parts.filter(x=>x.pupil_id===id).map(x=>[x.subject,{ca1:x.ca1,ca2:x.ca2,ca3:x.ca3}]));
+ const settings=(settingsRow.error?null:settingsRow.data) as ReportSettings|null;
+ const teachers=access.error?[]:((access.data||[]) as {teamville_members:{name:string;active:boolean;role:string}|{name:string;active:boolean;role:string}[]|null}[]).flatMap(row=>[row.teamville_members].flat()).filter((t):t is {name:string;active:boolean;role:string}=>!!t&&t.active&&t.role==='teacher').map(t=>t.name);
  rules.midterm_max=Number(cycle.midterm_max||rules.midterm_max);
  const ranked=new Map(rankPupilReports(pupils.flatMap(pupil=>{const report=makePupilReport(pupil,cycle,m.data as TermMark[],rules);return report?[{pupil_id:pupil.id,report}]:[];}),pupils.length).map(row=>[row.pupil_id,row.report]));
  const feedback=new Map((f.data as {pupil_id:string;feedback:Record<string,string>}[]).map(row=>[row.pupil_id,row.feedback]));
  const snapshots=new Map((snaps.data as ReportSnapshot[]).map(s=>[s.pupil_id,s]));
  const chosen=only?pupils.filter(pupil=>pupil.id===only):pupils;
  if(only&&!chosen.length)notFound();
- const cards:{pupil:SchoolPupil;report:PupilReport;published:boolean}[]=[],incomplete:SchoolPupil[]=[];
+ const cards:{pupil:(typeof pupils)[number];report:PupilReport;published:boolean}[]=[],incomplete:SchoolPupil[]=[];
  for(const pupil of chosen){
   const snap=snapshots.get(pupil.id),draft=ranked.get(pupil.id);
   if(snap)cards.push({pupil,report:snap.payload,published:true});
-  else if(draft)cards.push({pupil,report:{...draft,teacher_feedback:feedback.get(pupil.id)},published:false});
+  else if(draft)cards.push({pupil,report:{...draft,format:cycle.format,ca_parts:cycle.format==='ca3'?caParts(pupil.id):undefined,teacher_feedback:feedback.get(pupil.id)},published:false});
   else incomplete.push(pupil);
  }
  // Subject averages and positions come from every complete report in the class, not just the pupils being downloaded.
@@ -66,6 +75,6 @@ export default async function PupilReportDownloads({searchParams}:{searchParams:
    {cards.length>0&&<SchoolPrintButton label={cards.length===1?'Download PDF / Print':`Download all ${cards.length} as PDF / Print`}/>}
   </div>
   {incomplete.length>0&&<p className="sp-review-note sp-no-print">{only?'This pupil’s report is incomplete. Enter every subject’s marks to download it.':`Not included (incomplete marks): ${incomplete.map(x=>readablePupilName(x.name)).join(', ')}.`}</p>}
-  <div className="sp-report-pages">{cards.map(card=><div key={card.pupil.id} className="sp-report-page"><SchoolReportSheet report={card.report} published={card.published} pupilId={card.pupil.id} photo={withPhoto.has(card.pupil.id)} attendance={attendanceSummary(attendanceRows.filter(row=>row.pupil_id===card.pupil.id))} stats={stats}/></div>)}</div>
+  <div className="sp-report-pages">{cards.map(card=><div key={card.pupil.id} className="sp-report-page"><SchoolReportSheet report={card.report} published={card.published} pupilId={card.pupil.id} photo={withPhoto.has(card.pupil.id)} attendance={attendanceSummary(attendanceRows.filter(row=>row.pupil_id===card.pupil.id))} stats={stats} settings={settings} teachers={teachers} gender={card.pupil.gender}/></div>)}</div>
  </main>;
 }

@@ -2,104 +2,122 @@ import Image from 'next/image';
 import {readablePupilName} from '@/lib/teamville-school/model';
 import type {PupilReport} from '@/lib/teamville-school/term-results';
 import {gradeRemark,type AttendanceSummary,type SubjectStats} from '@/lib/teamville-school/report-extras';
+import {affectiveTraits,psychomotorTraits} from '@/lib/teamville-school/report-template';
 import {teacherHabits} from './teacher-feedback';
 
-const termNames=['','FIRST','SECOND','THIRD'];
-const ratings=['Very good','Good','Needs support'];
-const dash='—';
-const fixed=(n:number|null|undefined,digits=1)=>n==null||!Number.isFinite(n)?dash:Number(n).toFixed(digits).replace(/\.0+$/,'');
-const percent=(part:number,whole:number)=>whole?` (${(part/whole*100).toFixed(1)}%)`:'';
+export type ReportSettings = {head_name?: string | null; term_end?: string | null; next_term?: string | null};
+const termNames = ['', 'FIRST', 'SECOND', 'THIRD'];
+const dash = '—';
+const num = (n: number | null | undefined, digits = 1) => n == null || !Number.isFinite(Number(n)) ? '' : Number(n).toFixed(digits).replace(/\.0+$/, '');
+const pct = (part: number, whole: number) => whole ? ` (${(part / whole * 100).toFixed(1)}%)` : '';
+const ordinal = (n?: number) => {if (!n) return ''; const s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]);};
+const remarkCode: Record<string, string> = {Excellent: 'E', 'Very Good': 'VG', Good: 'G', Fair: 'F', Poor: 'P'};
+const date = (d?: string | null) => d ? new Intl.DateTimeFormat('en-GB', {day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC'}).format(new Date(`${d}T00:00:00Z`)) : '';
 
-/** Traditional A4 pupil report sheet, printable on one page. */
-export function SchoolReportSheet({report:r,published,pupilId,photo=false,attendance=null,stats}:{
- report:PupilReport;published:boolean;pupilId:string;photo?:boolean;attendance?:AttendanceSummary;stats?:SubjectStats;
-}){
- const mid=r.kind==='midterm',fb=r.teacher_feedback||{};
- const total=mid?(r.raw_total??r.subjects.reduce((n,s)=>n+Number(s.midterm),0)):r.total;
- const obtainable=mid?(r.raw_maximum??r.subjects.length*r.midterm_max):r.maximum;
- const bands=[...r.bands].sort((a,b)=>Number(b.min)-Number(a.min));
- return <article className="sp-sheet">
-  <header className="sp-sheet-head">
-   <Image src="/brand/teamville-logo.png" alt="Teamville Montessori School crest" width={86} height={86}/>
+/** Pupil report card in the school's template (A4, one page). Older reports keep their own columns. */
+export function SchoolReportSheet({report: r, published, pupilId, photo = false, attendance = null, stats, settings, teachers, gender}: {
+ report: PupilReport; published: boolean; pupilId: string; photo?: boolean; attendance?: AttendanceSummary;
+ stats?: SubjectStats; settings?: ReportSettings | null; teachers?: string[]; gender?: string | null;
+}) {
+ const mid = r.kind === 'midterm', template = r.format === 'ca3', fb = r.teacher_feedback || {};
+ const total = mid ? (r.raw_total ?? r.subjects.reduce((n, s) => n + Number(s.midterm), 0)) : r.total;
+ const obtainable = mid ? (r.raw_maximum ?? r.subjects.length * r.midterm_max) : r.maximum;
+ const bands = [...r.bands].sort((a, b) => Number(b.min) - Number(a.min));
+ // Subject class average and position: saved in published reports, calculated for drafts.
+ const stat = (subject: string) => r.subject_stats?.[subject] ?? (stats?.get(subject) ? {average: stats.get(subject)!.average, position: stats.get(subject)!.positions.get(pupilId)} : undefined);
+ const showStats = !!(r.subject_stats || stats);
+ const classTeachers = (r.class_teachers?.length ? r.class_teachers : teachers) || [];
+ const ratings = [...affectiveTraits, ...psychomotorTraits].some(t => fb[t]);
+ return <article className="rc">
+  <header className="rc-head">
+   <Image src="/brand/teamville-logo.png" alt="Teamville Montessori School crest" width={92} height={92}/>
    <div>
     <h2>TEAMVILLE MONTESSORI SCHOOL</h2>
-    <p>16 University Crescent, Bodija, Ibadan, Oyo State</p>
-    <p><em>Motto: …raising a total CHILD</em></p>
-    <p>Tel: 0803 854 8782 · Email: teamville01montessori@gmail.com</p>
+    <p><strong>Address:</strong> 16 University Crescent, Bodija, Ibadan, Oyo State</p>
+    <p><strong>Motto:</strong> …raising a total CHILD</p>
+    <p><strong>Website:</strong> teamvillemontessorischool.com · <strong>Email:</strong> teamville01montessori@gmail.com · <strong>Tel:</strong> 0803 854 8782</p>
    </div>
    {/* eslint-disable-next-line @next/next/no-img-element -- private, session-protected photo route */}
-   {photo?<img className="sp-sheet-photo" src={`/school/pupils/${pupilId}/photo`} alt={`Passport photograph of ${readablePupilName(r.pupil_name)}`}/>:<div className="sp-sheet-photo sp-sheet-photo-empty">Passport</div>}
+   {photo ? <img className="rc-photo" src={`/school/pupils/${pupilId}/photo`} alt={`Passport photograph of ${readablePupilName(r.pupil_name)}`}/> : <div className="rc-photo rc-photo-empty">Passport</div>}
   </header>
-  <h3 className="sp-sheet-title">{termNames[r.term]||''} TERM {mid?'MIDTERM':'ACADEMIC'} REPORT</h3>
-  {!published&&<p className="sp-sheet-draft">Draft · not yet approved by the school</p>}
-  <div className="sp-sheet-boxes">
-   <section>
-    <h4>Pupil</h4>
-    <dl>
-     <div><dt>Name</dt><dd>{readablePupilName(r.pupil_name)}</dd></div>
-     <div><dt>Admission no.</dt><dd>{r.admission_number||dash}</dd></div>
-     <div><dt>Class</dt><dd>{r.class_name}</dd></div>
-     <div><dt>Session</dt><dd>{r.session}</dd></div>
-    </dl>
-    <h4>Attendance</h4>
-    <dl>
-     <div><dt>Days opened</dt><dd>{attendance?attendance.opened:dash}</dd></div>
-     <div><dt>Present</dt><dd>{attendance?`${attendance.present}${percent(attendance.present,attendance.opened)}`:dash}</dd></div>
-     <div><dt>Absent</dt><dd>{attendance?`${attendance.absent}${percent(attendance.absent,attendance.opened)}`:dash}</dd></div>
-    </dl>
-   </section>
-   <section>
-    <h4>Summary</h4>
-    <dl>
-     <div><dt>Total score</dt><dd>{fixed(total,2)}</dd></div>
-     <div><dt>Obtainable</dt><dd>{obtainable}</dd></div>
-     <div><dt>Percentage</dt><dd>{fixed(r.average,2)}%</dd></div>
-     <div><dt>Grade</dt><dd>{r.grade}</dd></div>
-     <div><dt>Remark</dt><dd>{gradeRemark(r.grade,r.bands)}</dd></div>
-     <div><dt>Position</dt><dd>{r.position?`${r.position} of ${r.ranked_pupils??dash}`:dash}{r.provisional?' (provisional)':''}</dd></div>
-    </dl>
-   </section>
+  <h3 className="rc-banner">{termNames[r.term] || ''} TERM {mid ? 'MIDTERM REPORT' : 'REPORT CARD'}</h3>
+  {!published && <p className="rc-draft">Draft · not yet approved by the school</p>}
+  <div className="rc-boxes">
+   <section><h4>Student profile</h4><dl>
+    <div><dt>Name:</dt><dd>{readablePupilName(r.pupil_name)}</dd></div>
+    <div><dt>Class:</dt><dd>{r.class_name}</dd></div>
+    {gender && <div><dt>Gender:</dt><dd>{gender}</dd></div>}
+    <div><dt>Admission no.:</dt><dd>{r.admission_number || dash}</dd></div>
+    <div><dt>Session:</dt><dd>{r.session}</dd></div>
+   </dl></section>
+   <section><h4>Performance summary</h4><dl>
+    <div><dt>Total Score:</dt><dd>{num(total, 2)}</dd></div>
+    <div><dt>Total Obtainable:</dt><dd>{obtainable}</dd></div>
+    <div><dt>Total %:</dt><dd>{num(r.average, 2)}%</dd></div>
+    <div><dt>Overall Remark:</dt><dd>{r.grade} · {gradeRemark(r.grade, r.bands)}</dd></div>
+    <div><dt>Position:</dt><dd>{r.position ? ordinal(r.position) : dash}{r.provisional ? ' (provisional)' : ''}</dd></div>
+    <div><dt>No in Class:</dt><dd>{r.cohort_pupils ?? r.ranked_pupils ?? dash}</dd></div>
+   </dl></section>
   </div>
-  <h4 className="sp-sheet-section">Subject performance</h4>
-  <table className="sp-sheet-table">
-   <thead><tr>
-    <th>Subject</th>
-    {mid?<><th>CA<small>{r.midterm_max}</small></th><th>%<small>100</small></th></>:<><th>CA<small>{r.ca_max}</small></th><th>Exam<small>{r.exam_max}</small></th><th>Total<small>100</small></th></>}
-    {stats&&<><th>Class avg</th><th>Pos.</th></>}
-    <th>Grade</th><th>Remark</th>
-   </tr></thead>
-   <tbody>{r.subjects.map(s=>{const st=stats?.get(s.subject);return <tr key={s.subject}>
-    <td>{s.subject}</td>
-    {mid?<><td>{fixed(s.midterm)}</td><td>{fixed(s.total)}</td></>:<><td>{fixed(s.ca)}</td><td>{fixed(s.exam)}</td><td>{fixed(s.total)}</td></>}
-    {stats&&<><td>{fixed(st?.average)}</td><td>{ordinal(st?.positions.get(pupilId))}</td></>}
-    <td>{s.grade}</td><td>{gradeRemark(s.grade,r.bands)}</td>
-   </tr>;})}</tbody>
+  <div className="rc-attendance">
+   <div><span>Opened</span><strong>{attendance ? `${attendance.opened} (100%)` : dash}</strong></div>
+   <div><span>Present</span><strong>{attendance ? `${attendance.present}${pct(attendance.present, attendance.opened)}` : dash}</strong></div>
+   <div><span>Absent</span><strong>{attendance ? `${attendance.absent}${pct(attendance.absent, attendance.opened)}` : dash}</strong></div>
+  </div>
+  <table className="rc-table">
+   <thead>
+    <tr><th>COGNITIVE DOMAIN</th>
+     {template ? <><th>(CA1)</th><th>(CA2)</th><th>(CA3)</th><th>CA SUM</th></> : <th>CA</th>}
+     {mid ? <th>%</th> : <><th>Exam</th><th>SUM</th><th>Last Cum.</th><th>Cum AVG</th></>}
+     {showStats && <th>Class AVG</th>}<th>Gr.</th>{showStats && <th>Po.</th>}<th>Re.</th></tr>
+    <tr className="rc-max"><th>Subject/Obtainable</th>
+     {template ? <><th>(10)</th><th>(10)</th><th>(10)</th><th>({r.ca_max})</th></> : <th>({mid ? r.midterm_max : r.ca_max})</th>}
+     {mid ? <th>(100)</th> : <><th>({r.exam_max})</th><th>(100)</th><th>(100)</th><th>(100)</th></>}
+     {showStats && <th/>}<th/>{showStats && <th/>}<th/></tr>
+   </thead>
+   <tbody>{r.subjects.map(s => {
+    const parts = r.ca_parts?.[s.subject], st = stat(s.subject), ca = mid ? s.midterm : s.ca;
+    return <tr key={s.subject}>
+     <td>{s.subject}</td>
+     {template ? <><td>{num(parts?.ca1)}</td><td>{num(parts?.ca2)}</td><td>{num(parts?.ca3)}</td><td className="rc-strong">{num(ca)}</td></> : <td>{num(ca)}</td>}
+     {mid ? <td>{num(s.total)}</td> : <><td>{num(s.exam)}</td><td className="rc-strong">{num(s.total)}</td><td>{r.term > 1 ? '' : dash}</td><td>{num(s.total)}</td></>}
+     {showStats && <td>{num(st?.average)}</td>}
+     <td>{s.grade}</td>
+     {showStats && <td>{ordinal(st?.position)}</td>}
+     <td>{remarkCode[gradeRemark(s.grade, r.bands)] ?? ''}</td>
+    </tr>;
+   })}</tbody>
   </table>
-  <div className="sp-sheet-lower">
+  <div className="rc-domains">
+   {ratings || template ? <>
+    <TraitTable title="Affective domain" traits={affectiveTraits} fb={fb}/>
+    <TraitTable title="Psychomotor domain" traits={psychomotorTraits} fb={fb}/>
+   </> : <section className="rc-domain"><h4>Classroom habits</h4><table><tbody>{teacherHabits.map(h => <tr key={h}><td>{h}</td><td>{fb[h] || ''}</td></tr>)}</tbody></table></section>}
+  </div>
+  <p className="rc-key"><strong>Grade:</strong> {bands.map((b, i) => `${b.grade} as ${gradeRemark(b.grade, r.bands)} (${i ? `${b.min}–${Number(bands[i - 1].min) - 0.01}` : `${b.min}–100`})`).join(', ')}</p>
+  <p className="rc-key"><strong>Remark:</strong> Excellent (E), Very Good (VG), Good (G), Fair (F), or Poor (P)</p>
+  <div className="rc-sign">
    <section>
-    <h4>Classroom habits</h4>
-    <table className="sp-sheet-traits">
-     <thead><tr><th>Trait</th>{ratings.map(x=><th key={x}>{x}</th>)}</tr></thead>
-     <tbody>{teacherHabits.map(h=><tr key={h}><td>{h}</td>{ratings.map(x=><td key={x}>{fb[h]===x?'✓':''}</td>)}</tr>)}</tbody>
-    </table>
+    <p><strong>Class Teacher’s Name:</strong> {classTeachers.join(', ')}</p>
+    <p><strong>Class Teacher’s Comment:</strong> {fb.comment || ''}</p>
+    <p className="rc-line"><strong>Class Teacher’s Signature:</strong></p>
+    <p><strong>Next Term Begins:</strong> {date(settings?.next_term)}</p>
    </section>
    <section>
-    <h4>Grade key</h4>
-    <p className="sp-sheet-key">{bands.map((b,i)=>`${b.grade} ${b.min}–${i?Number(bands[i-1].min)-0.01:100} ${gradeRemark(b.grade,r.bands)}`).join(' · ')}</p>
+    <p><strong>Head of School’s Name:</strong> {settings?.head_name || ''}</p>
+    <p><strong>Head of School’s Comment:</strong> {fb.head_comment || ''}</p>
+    <p className="rc-line"><strong>Head of School’s Signature:</strong></p>
+    <p><strong>End of Term:</strong> {date(settings?.term_end)}</p>
    </section>
   </div>
-  <div className="sp-sheet-sign">
-   <section>
-    <p><strong>Class teacher’s comment:</strong> {fb.comment||''}</p>
-    <p className="sp-sheet-line">Class teacher’s signature</p>
-   </section>
-   <section>
-    <p><strong>Head of school’s comment:</strong></p>
-    <p className="sp-sheet-line">Head of school’s signature &amp; stamp</p>
-   </section>
-  </div>
-  <p className="sp-sheet-end">— End of Report —</p>
+  <p className="rc-end">— End of Report —</p>
  </article>;
 }
 
-function ordinal(n?:number){if(!n)return dash;const s=['th','st','nd','rd'],v=n%100;return n+(s[(v-20)%10]||s[v]||s[0]);}
+function TraitTable({title, traits, fb}: {title: string; traits: readonly string[]; fb: Record<string, string>}) {
+ return <section className="rc-domain">
+  <h4>{title}</h4>
+  <table><thead><tr><th>Trait</th>{['5', '4', '3', '2', '1'].map(v => <th key={v}>{v}</th>)}</tr></thead>
+   <tbody>{traits.map(t => <tr key={t}><td>{t}</td>{['5', '4', '3', '2', '1'].map(v => <td key={v}>{fb[t] === v ? '✓' : ''}</td>)}</tr>)}</tbody></table>
+ </section>;
+}
