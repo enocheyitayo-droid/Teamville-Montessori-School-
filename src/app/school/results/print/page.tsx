@@ -19,7 +19,7 @@ export default async function PrintReports({searchParams}:{searchParams:Promise<
  ]);
  if(result.error||rosterAll.error)throw new Error('Unable to load report sheets.');
  const cycles=result.data as Pick<TermCycle,'id'|'class_name'|'term'|'kind'|'state'|'subjects'>[];
- const marks=cycles.length?await client.from('teamville_term_marks').select('cycle_id,pupil_id,midterm,exam').in('cycle_id',cycles.map(c=>c.id)):{data:[],error:null};
+ const marks=cycles.length?await client.from('teamville_term_marks').select('cycle_id,pupil_id,subject,midterm,exam').in('cycle_id',cycles.map(c=>c.id)):{data:[],error:null};
  if(marks.error)throw new Error('Unable to load report progress.');
  // Every class with pupils is listed, even before its teacher opens a results sheet.
  const display=['Preschool','Nursery 1','Nursery 2','LDC 1','LDC 2','Grade 1','Grade 2','Grade 3','Grade 4','Grade 5'];
@@ -34,7 +34,7 @@ export default async function PrintReports({searchParams}:{searchParams:Promise<
   if(people.length)teachers.set(row.class_name,[...(teachers.get(row.class_name)||[]),...people.map(m=>m.name)]);
  }
  const progress=(c:{id:string;class_name:string;kind:string;subjects:string[]})=>{
-  const ids=new Set(pupilsIn(c.class_name)),rows=(marks.data||[]).filter(m=>m.cycle_id===c.id&&ids.has(m.pupil_id as string)&&(c.kind==='exam'?m.exam!=null:m.midterm!=null));
+  const ids=new Set(pupilsIn(c.class_name)),rows=(marks.data||[]).filter(m=>m.cycle_id===c.id&&ids.has(m.pupil_id as string)&&c.subjects.includes(m.subject as string)&&(c.kind==='exam'?m.exam!=null:m.midterm!=null));
   const perPupil=new Map<string,number>();for(const m of rows)perPupil.set(m.pupil_id as string,(perPupil.get(m.pupil_id as string)||0)+1);
   return {entered:rows.length,needed:ids.size*c.subjects.length,complete:[...perPupil.values()].filter(n=>n>=c.subjects.length).length,pupils:ids.size};
  };
