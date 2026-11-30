@@ -67,3 +67,12 @@
 .sp-print-row .sp-button{justify-content:center;min-height:44px}
 .sp-print-row small{color:#56667a;font-size:12px}
 .sp-print-row [aria-disabled="true"]{opacity:.45;pointer-events:none}
+/* Pupil logins page */
+.sp-login-create{display:flex;flex-direction:column;gap:6px;margin:12px 0 16px}
+.sp-login-create small{color:#56667a}
+.sp-print-only{display:none}
+@media print{.sp-print-only{display:block;margin:0 0 8px}}
+.sp-print-search{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
+.sp-print-search label{flex:1;min-width:220px}
+.sp-print-search input{width:100%;min-height:44px;font-size:16px}
+.sp-print-search .sp-button{min-height:44px}
