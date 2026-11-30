@@ -5,7 +5,7 @@ import { ArrowLeft, GraduationCap, HeartHandshake, UsersRound } from "lucide-rea
 import { schoolPortals } from "@/lib/teamville-portals";
 import s from "@/components/school-website.module.css";
 
-export const metadata = websiteMetadata("/school-portal", "School portal | Teamville Montessori School", "Sign in to the Teamville staff portal. Family accounts are provided by the school when ready.");
+export const metadata = websiteMetadata("/school-portal", "School portal | Teamville Montessori School", "Sign in to the Teamville school portal for staff, parents and pupils.");
 
 export default function SchoolPortal() {
   return <div className={s.site}><main id="main-content" className={s.portalPage}>
@@ -14,17 +14,16 @@ export default function SchoolPortal() {
     <p>Teamville Montessori School</p>
     <span className={s.comingSoon}>School portal</span>
     <h1>A more connected school day.</h1>
-    <p>Staff with an issued school account can sign in now. The school will provide parents and pupils with access when their accounts are ready.</p>
+    <p>Staff, parents and pupils can sign in. Parents and pupils: your username is the pupil’s <strong>surname</strong> and your password is the pupil’s <strong>first name</strong>.</p>
     <div className={s.portalChoices}>
       {schoolPortals.map((portal, index) => {
         const Icon = [HeartHandshake, UsersRound, GraduationCap][index];
         return <article className={s.portalChoice} key={portal.role}>
-          <Icon size={30}/><h2>{portal.role} portal</h2><p>{portal.description}</p>{portal.role==='Staff'?<Link className={s.navyButton} href="/school/login">Sign in to staff portal</Link>:<span>School invitations coming soon</span>}
+          <Icon size={30}/><h2>{portal.role} portal</h2><p>{portal.description}</p>{portal.role!=='Staff'&&<p><small>Username: pupil’s surname (e.g. ADEBAYO)<br/>Password: pupil’s first name (e.g. David)</small></p>}<Link className={s.navyButton} href="/school/login">Sign in to {portal.role.toLowerCase()} portal</Link>
         </article>;
       })}
     </div>
-    <p>The school will confirm your details and provide a private invitation when your account is ready. You do not need to create an account yet.</p>
-    <Link className={s.returnLink} href="/school/login">Already invited? Sign in to your school account</Link>
+    <p>Can’t sign in? Call or WhatsApp the school office and we’ll help.</p>
     <div className={s.portalActions}><a className={s.navyButton} href="tel:+2348038548782">Call the school</a><a className={s.goldButton} href="https://wa.me/2348038548782">Chat on WhatsApp</a></div>
     <a className={s.returnLink} href="mailto:teamville01montessori@gmail.com">teamville01montessori@gmail.com</a>
   </main></div>;
