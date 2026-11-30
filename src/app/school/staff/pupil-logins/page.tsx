@@ -9,6 +9,8 @@ import {SchoolSubmit} from '@/components/school-submit';
 import {siteOrigin} from '@/lib/site-settings';
 
 export const metadata: Metadata = {title: 'Pupil logins'};
+// Creating logins for the whole school can take a while; re-running safely skips pupils who already have one.
+export const maxDuration = 300;
 
 export default async function PupilLogins({searchParams}:{searchParams:Promise<{class?:string;created?:string;failed?:string;error?:string}>}){
  const {client}=await requireSchoolAdmin(),q=await searchParams;
@@ -36,6 +38,7 @@ export default async function PupilLogins({searchParams}:{searchParams:Promise<{
     <h1>Pupil logins</h1>
     <p>Pupils sign in with their <strong>surname</strong> as the username and their <strong>first name</strong> as the password. Parents use their child’s login to see results, report cards, fees and notices.</p>
    </div></div>
+   {(()=>{const schoolMissing=all.filter(p=>p.current_class&&!loginFor.has(p.id)).length;return schoolMissing>0&&<form action={createPupilLogins} className="sp-panel sp-login-create"><input type="hidden" name="class" value="__all__"/><h2>Whole school</h2><p className="sp-small">{schoolMissing} {schoolMissing===1?'pupil has':'pupils have'} no login yet. One click creates them all (this can take a minute or two).</p><SchoolSubmit pendingLabel="Creating logins for the whole school…">Create logins for the whole school</SchoolSubmit></form>;})()}
    {q.created&&<p role="status" className="sp-success">{q.created} {q.created==='1'?'login':'logins'} created{q.failed&&q.failed!=='0'?` · ${q.failed} could not be created, please try again`:''}.</p>}
    {q.error&&<p role="alert" className="sp-alert">Logins could not be created. Please try again.</p>}
    <form method="get" className="sp-class-selector"><label>Class<select name="class" defaultValue={className}>{classes.map(c=><option key={c}>{c}</option>)}</select></label><button className="sp-button sp-secondary">Open class</button></form>

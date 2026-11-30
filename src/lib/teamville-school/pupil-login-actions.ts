@@ -9,13 +9,15 @@ import {pupilLoginEmail,pupilNameParts,pupilSecret,pupilUsername} from './pupil-
 
 const page='/school/staff/pupil-logins';
 
-/** Creates a login (username: SURNAME, password: first name) for one pupil, or for every pupil in a class without one. */
+/** Creates a login (username: SURNAME, password: first name) for one pupil, a class, or the whole school (class "__all__"). */
 export async function createPupilLogins(form:FormData){
  const {client,member}=await requireSchoolAdmin();
  const className=String(form.get('class')||''),only=String(form.get('pupil')||'');
- if(!schoolClassOptions.includes(className)||(only&&!validMemberId(only)))redirect(`${page}?error=check`);
- const back=`${page}?class=${encodeURIComponent(className)}`;
- let query=client.from('teamville_pupils').select('id,name').eq('enrolment_status','active').eq('current_class',className).order('name');
+ const everyone=className==='__all__';
+ if((!everyone&&!schoolClassOptions.includes(className))||(only&&!validMemberId(only)))redirect(`${page}?error=check`);
+ const back=everyone?`${page}?all=1`:`${page}?class=${encodeURIComponent(className)}`;
+ let query=client.from('teamville_pupils').select('id,name').eq('enrolment_status','active').order('name');
+ if(!everyone)query=query.eq('current_class',className);
  if(only)query=query.eq('id',only);
  const service=schoolService();
  const [pupils,links,names]=await Promise.all([query,client.from('teamville_student_access').select('pupil_id'),service.from('teamville_members').select('username').not('username','is',null)]);
