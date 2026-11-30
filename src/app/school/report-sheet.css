@@ -154,3 +154,17 @@
  .rc-sign{margin-top:5px;gap:24px;padding:0 10px}.rc-sign p{font-size:8pt;margin-bottom:1px}.rc-line{min-height:16px}
  .rc-end{margin-top:5px;font-size:7.5pt}
 }
+/* Bulk passport upload */
+.sp-passport-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.sp-passport-controls label{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:14px}
+.sp-passport-controls select,.sp-passport-controls input{min-height:44px;font-size:16px}
+.sp-passport-list{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
+.sp-passport-list li{display:grid;grid-template-columns:64px 1fr;gap:10px;align-items:center;padding:8px;border:1px solid #e2e6ee;border-radius:10px;background:#fff}
+.sp-passport-list li[data-status="done"]{border-color:#7cc59a;background:#f2fbf5}
+.sp-passport-list li[data-status="failed"]{border-color:#e7a1a1;background:#fff6f6}
+.sp-passport-list img{width:64px;height:76px;object-fit:cover;border-radius:6px;background:#f1f3f6}
+.sp-passport-list div{display:flex;flex-direction:column;gap:4px;min-width:0}
+.sp-passport-list strong{font-size:13px;overflow-wrap:anywhere}
+.sp-passport-list select{min-height:40px;font-size:15px;max-width:100%}
+.sp-passport-list small{font-size:12px;color:#2f6b45}
+.sp-passport-warn{color:#9a3412!important}
