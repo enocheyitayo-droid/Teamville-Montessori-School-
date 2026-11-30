@@ -59,3 +59,11 @@
 .sp-report-page,.sp-sheet,.sp-sheet-head>div,.sp-sheet-boxes>section,.sp-sheet-lower>section{min-width:0}
 .sp-sheet-head p{overflow-wrap:anywhere}
 @media(max-width:640px){.sp-sheet-traits{display:block;overflow-x:auto}}
+/* Print reports page: a card per class with midterm and final buttons. */
+.sp-print-classes{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px;margin-top:14px}
+.sp-print-class{border:1px solid #e2e6ee;border-radius:12px;padding:14px;background:#fff}
+.sp-print-class h3{margin:0 0 10px;font-size:17px}
+.sp-print-row{display:flex;flex-direction:column;gap:3px;margin-top:8px}
+.sp-print-row .sp-button{justify-content:center;min-height:44px}
+.sp-print-row small{color:#56667a;font-size:12px}
+.sp-print-row [aria-disabled="true"]{opacity:.45;pointer-events:none}

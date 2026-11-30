@@ -3,7 +3,7 @@ import {SchoolLink as Link} from "@/components/school-link";
 import Image from "next/image";
 import {usePathname,useRouter,useSearchParams} from "next/navigation";
 import {useState,type FormEvent} from "react";
-import {Archive,ArrowUpRight,GraduationCap,LayoutDashboard,LockKeyhole,LogOut,Menu,Search,UserRoundCog,UsersRound,X,BookOpen,Wallet,ContactRound,ClipboardList,CalendarCheck,Megaphone,ShieldCheck,PanelLeftClose,PanelLeftOpen} from "lucide-react";
+import {Archive,ArrowUpRight,GraduationCap,LayoutDashboard,LockKeyhole,LogOut,Menu,Search,UserRoundCog,UsersRound,X,BookOpen,Wallet,ContactRound,ClipboardList,CalendarCheck,Megaphone,ShieldCheck,PanelLeftClose,PanelLeftOpen,Printer} from "lucide-react";
 import {schoolSignOut} from "@/lib/teamville-school/actions";
 import {currentSchoolSession,historicalSchoolSession,type SchoolMember} from "@/lib/teamville-school/model";
 import {SchoolSearchProvider,useSchoolSearch} from "./school-search";
@@ -18,7 +18,8 @@ function Workspace({member,children}:{member:SchoolMember;children:React.ReactNo
   const items=[{label:"Overview",href:member.role==="teacher"?"/school/teaching":member.role==="student"?"/school/student":"/school",icon:LayoutDashboard,active:path==="/school"&&!archive||member.role==="teacher"&&path==="/school/teaching"&&tab==='overview'||path==="/school/student"||path==="/school/parent"},
     {label:family?member.role==="parent"?"My children":"My pupil profile":"Pupils & admissions",href:member.role==="student"?"/school/student#student-profile":family?"/school/parent#student-profile":"/school/pupils",icon:UsersRound,active:path.startsWith("/school/pupils")}];
   if(!family&&!preview)items.push({label:'Attendance',href:'/school/teaching?tab=attendance',icon:CalendarCheck,active:path==='/school/teaching'&&tab==='attendance'},{label:'Lesson notes',href:'/school/teaching?tab=lessons',icon:ClipboardList,active:path==='/school/teaching'&&tab==='lessons'});
-  if(!preview)items.push({label:'Academics & results',href:'/school/results',icon:BookOpen,active:path.startsWith('/school/results')||path.startsWith('/school/reports')});
+  if(!preview)items.push({label:'Academics & results',href:'/school/results',icon:BookOpen,active:(path.startsWith('/school/results')&&!path.startsWith('/school/results/print'))||path.startsWith('/school/reports')});
+  if(!family&&!preview)items.push({label:'Print reports',href:'/school/results/print',icon:Printer,active:path.startsWith('/school/results/print')});
   if(!family&&!preview)items.push({label:'Class positions',href:'/school/positions',icon:GraduationCap,active:path==='/school/positions'});
   if(member.role!=="teacher"&&!preview)items.push({label:family?"Family fee accounts":"Fees & payments",href:"/school/finance",icon:Wallet,active:path==="/school/finance"&&params?.get("view")!=="outstanding"});
   if(member.role==='admin'&&!preview)items.push({label:'Debtors & outstanding',href:'/school/finance?view=outstanding',icon:UsersRound,active:path==='/school/finance'&&params?.get('view')==='outstanding'},{label:'School purse & payables',href:'/school/purse',icon:Wallet,active:path==='/school/purse'});
