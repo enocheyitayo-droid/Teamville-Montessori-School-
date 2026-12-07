@@ -45,6 +45,9 @@
 .sp-feedback-report dl div { display: flex; justify-content: space-between; gap: .5rem; padding-block: .35rem; border-bottom: 1px solid #e5e9f0; }
 .sp-feedback-report dd { margin: 0; font-weight: 600; }
 .sp-feedback-report p { overflow-wrap: anywhere; white-space: pre-wrap; }
+.sp-report-signatures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; margin-top: 1.25rem; }
+.sp-report-signatures p { border-top: 1px solid #8793a5; padding-top: .45rem; }
+@media(max-width: 600px) { .sp-report-signatures { grid-template-columns: 1fr; gap: .2rem; } }
 @media(max-width: 600px) {
   .sp-feedback-save { position: sticky; bottom: 0; z-index: 1; padding-bottom: max(.65rem, env(safe-area-inset-bottom)); }
   .sp-feedback-save button { flex: 1; }

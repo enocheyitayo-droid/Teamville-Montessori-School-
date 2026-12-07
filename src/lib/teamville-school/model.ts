@@ -18,4 +18,4 @@ export const schoolPupilColumns="id,name,historical_class,historical_session,cur
 export type ArchiveSubject={subject:string;source_column:number;has_entered_components:boolean;ca1:string;ca2:string;ca3:string;exam:string;sum:string;cumulative:string;position:string};
 export type ArchiveResult={id:string;pupil_id:string;export_set:"first"|"second"|"unlabelled";original_class:string;session_label:string|null;term:number|null;verified:boolean;subjects:ArchiveSubject[];source_overall:Record<string,string>;entered_subjects:number;source_file:string;source_row:number;review_count:number};
 export const exportLabels={first:"First export",second:"Second export",unlabelled:"Unlabelled export"};
-export function readablePupilName(name:string){return name.replace(/\s*,\s*/g," ").replace(/\s+/g," ").trim();}
+export function readablePupilName(name:string){return name.replace(/\s*,\s*/g," ").replace(/\s+/g," ").trim().toLocaleLowerCase().replace(/(^|[\s'-])\p{L}/gu,letter=>letter.toLocaleUpperCase());}

@@ -61,7 +61,7 @@ export function TeacherFeedbackEditor({cycle,pupil,name,kind,feedback,saved,temp
 export function TeacherFeedbackReport({feedback}:{feedback?:Record<string,string>}) {
  if (!feedback || ![...teacherHabits,'comment'].some(field => feedback[field])) return null;
  return <section className="sp-feedback-report">
-  <h3>Teacher comments</h3>
+  <h3>Class teacher’s comment</h3>
   <dl>{teacherHabits.filter(habit => feedback[habit]).map(habit => (
    <div key={habit}><dt>{habit}</dt><dd>{feedback[habit]}</dd></div>
   ))}</dl>
