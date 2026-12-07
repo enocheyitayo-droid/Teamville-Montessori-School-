@@ -85,17 +85,21 @@
 .rc-head p{margin:3px 0;font-size:11px;color:#4b5565}
 .rc-photo{width:92px;height:108px;object-fit:cover;border:1px solid #9aa3b2}
 .rc-photo-empty{display:grid;place-items:center;color:#8a93a3;font-size:11px;background:#f4f6f8}
-.rc-banner{margin:10px 0 8px!important;padding:7px;background:#1f4e79;color:#fff;text-align:center;font-size:15px;letter-spacing:.06em;border-top:2px solid #0f1a2b;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.rc-banner{margin:10px 0 8px!important;padding:5px;background:#fff;color:#111;text-align:center;font-size:15px;letter-spacing:.04em;border-top:1px solid #111;border-bottom:1px solid #111}
 .rc-draft{margin:0 0 8px;padding:3px 8px;background:#fff4d6;border:1px solid #e6c46a;color:#5b4300;font-size:11px;text-align:center}
 .rc-boxes{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .rc-boxes section,.rc-attendance>div,.rc-domain{border:1px solid #9aa3b2;padding:8px 10px}
 .rc h4{font-size:11.5px;text-transform:uppercase;color:#3b4554;border-bottom:1px solid #c3c9d2;padding-bottom:3px;margin-bottom:5px}
 .rc dl{margin:0}.rc dl div{display:flex;gap:5px;padding:1px 0}.rc dt{color:#4b5565;font-weight:700}.rc dd{margin:0}
-.rc-attendance{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:8px 0;text-align:center}
-.rc-attendance span{display:block;font-weight:700;color:#4b5565}.rc-attendance strong{font-weight:400}
+.rc-overview-grid{display:grid;grid-template-columns:1fr 1.25fr;gap:8px}
+.rc-performance{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(190px,1fr);gap:8px;margin-top:8px;align-items:start}
+.rc-performance .rc-domains{grid-template-columns:1fr;margin:0;gap:6px}
+.rc-performance .rc-domain{padding:5px 6px}
+.rc-performance .rc-domain table{font-size:9.5px}
 .rc-table{width:100%;border-collapse:collapse;font-size:11px}
 .rc-table th,.rc-table td{border:1px solid #9aa3b2;padding:3px 4px;text-align:center}
-.rc-table thead th{background:#00e5ee;color:#000;font-weight:800;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.rc-table thead th{background:#3d4148;color:#fff;font-weight:800;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.rc-table .rc-max th{background:#eceeef;color:#111}
 .rc-table .rc-max th{font-size:9.5px;font-weight:700}
 .rc-table th:first-child,.rc-table td:first-child{text-align:left;white-space:nowrap}
 .rc-table td:first-child{font-weight:700;color:#3b4554}
@@ -114,7 +118,7 @@
  .rc{padding:12px;font-size:11px}
  .rc-head{grid-template-columns:52px 1fr 60px;gap:6px}.rc-head img:first-child{width:52px;height:52px}
  .rc-head h2{font-size:15px}.rc-head p{font-size:9.5px}.rc-photo{width:60px;height:72px}
- .rc-boxes,.rc-domains,.rc-sign{grid-template-columns:1fr;padding:0}
+ .rc-boxes,.rc-domains,.rc-sign,.rc-overview-grid,.rc-performance{grid-template-columns:1fr;padding:0}
  .rc-table{display:block;overflow-x:auto}
 }
 @media print{
@@ -122,7 +126,7 @@
  .rc-head{grid-template-columns:70px 1fr 74px}.rc-head img:first-child{width:70px;height:70px}
  .rc-head h2{font-size:18pt}.rc-head p{font-size:8pt;margin:1px 0}.rc-photo{width:74px;height:88px}
  .rc-banner{font-size:11pt;padding:4px;margin:6px 0!important}
- .rc-boxes section,.rc-attendance>div,.rc-domain{padding:4px 8px}
+ .rc-boxes section,.rc-domain{padding:4px 8px}
  .rc-table{font-size:8pt}.rc-table th,.rc-table td{padding:1.5px 3px}
  .rc-domain table{font-size:8pt}.rc-domain th,.rc-domain td{padding:1px 4px}
  .rc-key{font-size:8pt}.rc-sign p{font-size:8.5pt;margin-bottom:2px}.rc-line{min-height:20px}
@@ -142,13 +146,14 @@
  .rc-head h2{font-size:16pt}.rc-head p{font-size:7.5pt;margin:0}
  .rc-banner{font-size:10pt;padding:3px;margin:4px 0!important}
  .rc-draft{margin:0 0 4px;padding:1px 6px;font-size:7.5pt}
- .rc-boxes{gap:8px}.rc-boxes section,.rc-attendance>div,.rc-domain{padding:3px 7px}
+ .rc-boxes{gap:8px}.rc-boxes section,.rc-domain{padding:3px 7px}
  .rc h4{font-size:8pt;margin-bottom:2px;padding-bottom:1px}
  .rc dl div{padding:0}
  .rc-attendance{margin:5px 0}
  .rc-table{font-size:7.6pt}.rc-table th,.rc-table td{padding:1px 3px;line-height:1.2}
  .rc-table .rc-max th{font-size:7pt}
- .rc-domains{margin-top:5px;gap:8px}
+ .rc-performance{grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);gap:6px;margin-top:5px}
+ .rc-performance .rc-domains{grid-template-columns:1fr;margin:0;gap:5px}
  .rc-domain table{font-size:7.4pt}.rc-domain th,.rc-domain td{padding:0 4px;line-height:1.25}
  .rc-key{font-size:7.4pt;margin-top:3px}
  .rc-sign{margin-top:5px;gap:24px;padding:0 10px}.rc-sign p{font-size:8pt;margin-bottom:1px}.rc-line{min-height:16px}

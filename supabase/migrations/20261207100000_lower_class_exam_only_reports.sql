@@ -2,6 +2,18 @@ begin;
 alter table public.teamville_term_cycles add column assessment_mode text not null default 'ca_exam' check(assessment_mode in ('ca_exam','exam_only'));
 update public.teamville_term_cycles set assessment_mode='exam_only' where kind='exam' and class_name in ('Preschool','LDC 1','LDC 2','Nursery 1','Nursery 2');
 
+-- Grades 1–5 use a single CA /40 and an examination /60. Proportionally convert
+-- existing 2026/2027 CA /30 and examination /70 marks without changing percentages.
+alter table public.teamville_term_cycles alter column format set default 'legacy';
+alter table public.teamville_term_cycles drop constraint if exists midterm_max_matches_format;
+update public.teamville_term_cycles set format='legacy',midterm_max=40
+ where session='2026/2027' and class_name in ('Grade 1','Grade 2','Grade 3','Grade 4','Grade 5');
+alter table public.teamville_term_cycles add constraint midterm_max_matches_format
+ check (kind<>'midterm' or (format='legacy' and midterm_max=40) or (format='ca3' and midterm_max=30));
+update public.teamville_term_rules set ca_max=40,exam_max=60,midterm_max=40,
+ source_note=source_note||' | Grades 1–5: one CA /40 + examination /60 = total /100.'
+ where session='2026/2027';
+
 -- Lower classes receive a single exam sheet. Grades 1–5 retain the linked CA/exam sheets.
 create or replace function public.teamville_open_term_cycle(p_class text,p_session text,p_term integer,p_kind text,p_subjects text[],p_midterm_max numeric default 40) returns uuid language plpgsql security definer set search_path='' as $$
 declare mid uuid;ex uuid;lower_class boolean;
@@ -20,7 +32,7 @@ begin
  perform pg_advisory_xact_lock(hashtextextended(p_class||'/'||p_session||'/'||p_term,0));
  mid=public.teamville_open_term_cycle_unlinked(p_class,p_session,p_term,'midterm',p_subjects,40);
  ex=public.teamville_open_term_cycle_unlinked(p_class,p_session,p_term,'exam',p_subjects,40);
- update public.teamville_term_cycles set assessment_mode='ca_exam' where id in (mid,ex);
+ update public.teamville_term_cycles set format='legacy',midterm_max=40,assessment_mode='ca_exam' where id in (mid,ex);
  return case p_kind when 'midterm' then mid else ex end;
 end;$$;
 
@@ -45,6 +57,17 @@ begin
  end if;
  return new;
 end;$$;
+
+-- Convert stored source marks while the new CA link trigger is active, so existing
+-- CA scores are copied onto the paired exam sheets at the same /40 scale.
+update public.teamville_term_marks m set midterm=round(m.midterm*4/3,2)
+ from public.teamville_term_cycles c
+ where c.id=m.cycle_id and c.kind='midterm' and c.session='2026/2027'
+   and c.class_name in ('Grade 1','Grade 2','Grade 3','Grade 4','Grade 5') and m.midterm is not null;
+update public.teamville_term_marks m set exam=round(m.exam*60/70,2)
+ from public.teamville_term_cycles c
+ where c.id=m.cycle_id and c.kind='exam' and c.session='2026/2027'
+   and c.class_name in ('Grade 1','Grade 2','Grade 3','Grade 4','Grade 5') and m.exam is not null;
 
 create or replace function public.teamville_save_term_marks(p_cycle uuid,p_rows jsonb,p_submit boolean) returns void language plpgsql security definer set search_path='' as $$
 declare c public.teamville_term_cycles;rules public.teamville_term_rules;r jsonb;pid uuid;s text;ca numeric;ex numeric;mid numeric;

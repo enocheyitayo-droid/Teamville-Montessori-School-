@@ -36,8 +36,8 @@ export function ClassMarksEntry({
 
   return (
     <section id="enter-marks" className="sp-panel sp-no-print sp-class-marks">
-      <h2>{exam ? 'Enter exam scores' : 'Enter midterm scores'}</h2>
-      <p>Choose a subject and enter scores out of {maximum}. {exam && !examOnly && 'The CA column shows scores carried forward from midterm.'}{examOnly&&'Lower-class results use examinations only; there is no CA or test score.'}</p>
+      <h2>{exam ? 'Enter examination scores' : 'Enter Continuous Assessment (CA)'}</h2>
+      <p>Choose a subject and enter {exam ? 'the examination score' : 'the CA score'} out of {maximum}. {exam && !examOnly && 'The CA /40 is carried forward from the CA sheet.'}{examOnly&&'Lower-class results use examinations only; there is no CA or test score.'}</p>
       {saved && <p role="status">Draft scores saved.</p>}
       <label className="sp-marks-field">
         Subject
@@ -69,7 +69,7 @@ export function ClassMarksEntry({
                   {exam && !examOnly && <small>CA {mark?.ca ?? '—'} / {caMaximum}</small>}
                 </span>
                 <span className="sp-marks-input">
-                  <input aria-label={`${name} ${exam ? 'exam' : 'midterm'} score`}
+                <input aria-label={`${name} ${exam ? 'examination' : 'CA'} score`}
                     name={pending.some(pupil => pupil.id === id) ? `score_${id}` : undefined}
                     type="number" inputMode="decimal" min={0} max={maximum} step="0.01"
                     value={edits[id] ?? original(id)}

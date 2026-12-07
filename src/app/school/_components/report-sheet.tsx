@@ -9,7 +9,7 @@ export type ReportSettings = {head_name?: string | null; term_end?: string | nul
 const termNames = ['', 'FIRST', 'SECOND', 'THIRD'];
 const dash = '—';
 const num = (n: number | null | undefined, digits = 1) => n == null || !Number.isFinite(Number(n)) ? '' : Number(n).toFixed(digits).replace(/\.0+$/, '');
-const pct = (part: number, whole: number) => whole ? ` (${(part / whole * 100).toFixed(1)}%)` : '';
+const pct = (part: number, whole: number) => whole ? `${(part / whole * 100).toFixed(0)}%` : '0%';
 const ordinal = (n?: number) => {if (!n) return ''; const s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]);};
 const remarkCode: Record<string, string> = {Excellent: 'E', 'Very Good': 'VG', Good: 'G', Fair: 'F', Poor: 'P'};
 const date = (d?: string | null) => d ? new Intl.DateTimeFormat('en-GB', {day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC'}).format(new Date(`${d}T00:00:00Z`)) : '';
@@ -19,7 +19,7 @@ export function SchoolReportSheet({report: r, published, pupilId, photo = false,
  report: PupilReport; published: boolean; pupilId: string; photo?: boolean; attendance?: AttendanceSummary;
  stats?: SubjectStats; settings?: ReportSettings | null; teachers?: string[]; gender?: string | null;
 }) {
- const mid = r.kind === 'midterm', template = r.format === 'ca3', fb = r.teacher_feedback || {};
+ const mid = r.kind === 'midterm', examOnly = r.assessment_mode === 'exam_only', template = r.format === 'ca3' && !examOnly, fb = r.teacher_feedback || {};
  const total = mid ? (r.raw_total ?? r.subjects.reduce((n, s) => n + Number(s.midterm), 0)) : r.total;
  const obtainable = mid ? (r.raw_maximum ?? r.subjects.length * r.midterm_max) : r.maximum;
  const bands = [...r.bands].sort((a, b) => Number(b.min) - Number(a.min));
@@ -40,7 +40,7 @@ export function SchoolReportSheet({report: r, published, pupilId, photo = false,
    {/* eslint-disable-next-line @next/next/no-img-element -- private, session-protected photo route */}
    {photo ? <img className="rc-photo" src={`/school/pupils/${pupilId}/photo`} alt={`Passport photograph of ${readablePupilName(r.pupil_name)}`}/> : <div className="rc-photo rc-photo-empty">Passport</div>}
   </header>
-  <h3 className="rc-banner">{termNames[r.term] || ''} TERM {mid ? 'MIDTERM REPORT' : 'REPORT CARD'}</h3>
+  <h3 className="rc-banner">{termNames[r.term] || ''} TERM PERFORMANCE REPORT</h3>
   {!published && <p className="rc-draft">Draft · not yet approved by the school</p>}
   <div className="rc-boxes">
    <section><h4>Student profile</h4><dl>
@@ -50,37 +50,29 @@ export function SchoolReportSheet({report: r, published, pupilId, photo = false,
     <div><dt>Admission no.:</dt><dd>{r.admission_number || dash}</dd></div>
     <div><dt>Session:</dt><dd>{r.session}</dd></div>
    </dl></section>
-   <section><h4>Performance summary</h4><dl>
-    <div><dt>Total Score:</dt><dd>{num(total, 2)}</dd></div>
-    <div><dt>Total Obtainable:</dt><dd>{obtainable}</dd></div>
-    <div><dt>Total %:</dt><dd>{num(r.average, 2)}%</dd></div>
-    <div><dt>Overall Remark:</dt><dd>{r.grade} · {gradeRemark(r.grade, r.bands)}</dd></div>
-    <div><dt>Position:</dt><dd>{r.position ? ordinal(r.position) : dash}{r.provisional ? ' (provisional)' : ''}</dd></div>
-    <div><dt>No in Class:</dt><dd>{r.cohort_pupils ?? r.ranked_pupils ?? dash}</dd></div>
-   </dl></section>
+   <section className="rc-overview"><h4>Attendance and result summary</h4><div className="rc-overview-grid">
+    <dl><div><dt>No. of times school opened:</dt><dd>{attendance ? `${attendance.opened} · 100%` : dash}</dd></div><div><dt>No. of times present:</dt><dd>{attendance ? `${attendance.present} · ${pct(attendance.present, attendance.opened)}` : dash}</dd></div><div><dt>No. of times absent:</dt><dd>{attendance ? `${attendance.absent} · ${pct(attendance.absent, attendance.opened)}` : dash}</dd></div></dl>
+    <dl><div><dt>Total score:</dt><dd>{num(total, 2)}</dd></div><div><dt>Total obtainable:</dt><dd>{obtainable}</dd></div><div><dt>Total percentage:</dt><dd>{num(r.average, 2)}%</dd></div><div><dt>Overall remark:</dt><dd>{r.grade} · {gradeRemark(r.grade, r.bands)}</dd></div><div><dt>No. in class:</dt><dd>{r.cohort_pupils ?? r.ranked_pupils ?? dash}</dd></div><div><dt>Position in class:</dt><dd>{r.position ? ordinal(r.position) : dash}{r.provisional ? ' (provisional)' : ''}</dd></div></dl>
+   </div></section>
   </div>
-  <div className="rc-attendance">
-   <div><span>Opened</span><strong>{attendance ? `${attendance.opened} (100%)` : dash}</strong></div>
-   <div><span>Present</span><strong>{attendance ? `${attendance.present}${pct(attendance.present, attendance.opened)}` : dash}</strong></div>
-   <div><span>Absent</span><strong>{attendance ? `${attendance.absent}${pct(attendance.absent, attendance.opened)}` : dash}</strong></div>
-  </div>
+  <div className="rc-performance">
   <table className="rc-table">
    <thead>
     <tr><th>COGNITIVE DOMAIN</th>
-     {template ? <><th>(CA1)</th><th>(CA2)</th><th>(CA3)</th><th>CA SUM</th></> : <th>CA</th>}
-     {mid ? <th>%</th> : <><th>Exam</th><th>SUM</th><th>Last Cum.</th><th>Cum AVG</th></>}
+     {template ? <><th>(CA1)</th><th>(CA2)</th><th>(CA3)</th><th>CA SUM</th></> : !examOnly && <th>CA</th>}
+     {mid ? <th>Score</th> : <><th>Exam</th><th>SUM</th>{!examOnly && <><th>Last Cum.</th><th>Cum AVG</th></>}</>}
      {showStats && <th>Class AVG</th>}<th>Gr.</th>{showStats && <th>Po.</th>}<th>Re.</th></tr>
     <tr className="rc-max"><th>Subject/Obtainable</th>
-     {template ? <><th>(10)</th><th>(10)</th><th>(10)</th><th>({r.ca_max})</th></> : <th>({mid ? r.midterm_max : r.ca_max})</th>}
-     {mid ? <th>(100)</th> : <><th>({r.exam_max})</th><th>(100)</th><th>(100)</th><th>(100)</th></>}
+     {template ? <><th>(10)</th><th>(10)</th><th>(10)</th><th>({r.ca_max})</th></> : !examOnly && <th>({mid ? r.midterm_max : r.ca_max})</th>}
+     {mid ? <th>({r.midterm_max})</th> : <><th>({r.exam_max})</th><th>(100)</th>{!examOnly && <><th>(100)</th><th>(100)</th></>}</>}
      {showStats && <th/>}<th/>{showStats && <th/>}<th/></tr>
    </thead>
    <tbody>{r.subjects.map(s => {
     const parts = r.ca_parts?.[s.subject], st = stat(s.subject), ca = mid ? s.midterm : s.ca;
     return <tr key={s.subject}>
      <td>{s.subject}</td>
-     {template ? <><td>{num(parts?.ca1)}</td><td>{num(parts?.ca2)}</td><td>{num(parts?.ca3)}</td><td className="rc-strong">{num(ca)}</td></> : <td>{num(ca)}</td>}
-     {mid ? <td>{num(s.total)}</td> : <><td>{num(s.exam)}</td><td className="rc-strong">{num(s.total)}</td><td>{r.term > 1 ? '' : dash}</td><td>{num(s.total)}</td></>}
+     {template ? <><td>{num(parts?.ca1)}</td><td>{num(parts?.ca2)}</td><td>{num(parts?.ca3)}</td><td className="rc-strong">{num(ca)}</td></> : !examOnly && <td>{num(ca)}</td>}
+     {mid ? <td>{num(s.total)}</td> : <><td>{num(s.exam)}</td><td className="rc-strong">{num(s.total)}</td>{!examOnly && <><td>{r.term > 1 ? '' : dash}</td><td>{num(s.total)}</td></>}</>}
      {showStats && <td>{num(st?.average)}</td>}
      <td>{s.grade}</td>
      {showStats && <td>{ordinal(st?.position)}</td>}
@@ -93,6 +85,7 @@ export function SchoolReportSheet({report: r, published, pupilId, photo = false,
     <TraitTable title="Affective domain" traits={affectiveTraits} fb={fb}/>
     <TraitTable title="Psychomotor domain" traits={psychomotorTraits} fb={fb}/>
    </> : <section className="rc-domain"><h4>Classroom habits</h4><table><tbody>{teacherHabits.map(h => <tr key={h}><td>{h}</td><td>{fb[h] || ''}</td></tr>)}</tbody></table></section>}
+  </div>
   </div>
   <p className="rc-key"><strong>Grade:</strong> {bands.map((b, i) => `${b.grade} as ${gradeRemark(b.grade, r.bands)} (${i ? `${b.min}–${Number(bands[i - 1].min) - 0.01}` : `${b.min}–100`})`).join(', ')}</p>
   <p className="rc-key"><strong>Remark:</strong> Excellent (E), Very Good (VG), Good (G), Fair (F), or Poor (P)</p>
