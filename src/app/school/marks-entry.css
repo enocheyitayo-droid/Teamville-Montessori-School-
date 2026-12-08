@@ -48,6 +48,10 @@
 .sp-report-signatures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; margin-top: 1.25rem; }
 .sp-report-signatures p { border-top: 1px solid #8793a5; padding-top: .45rem; }
 @media(max-width: 600px) { .sp-report-signatures { grid-template-columns: 1fr; gap: .2rem; } }
+.sp-head-comment-list { display: grid; gap: .65rem; border: 1px solid #dce2eb; border-radius: .75rem; padding: 1rem; }
+.sp-head-comment-list h4 { margin: 0; }
+.sp-head-comment-list label { display: grid; gap: .3rem; }
+.sp-head-comment-list select { min-height: 42px; }
 @media(max-width: 600px) {
   .sp-feedback-save { position: sticky; bottom: 0; z-index: 1; padding-bottom: max(.65rem, env(safe-area-inset-bottom)); }
   .sp-feedback-save button { flex: 1; }
