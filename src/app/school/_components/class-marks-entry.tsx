@@ -83,7 +83,7 @@ export function ClassMarksEntry({
           {visible.length === 0 && <p>No pupils match your search.</p>}
         </div>
         <div className="sp-marks-save">
-          <span aria-live="polite">{pending.length} {pending.length === 1 ? 'score' : 'scores'} to save</span>
+          <span aria-live="polite">{pending.length ? `${pending.length} ${pending.length===1?'score':'scores'} to save` : 'No new scores to save. The shown scores are already saved.'}</span>
           <SchoolSubmit disabled={pending.length === 0} pendingLabel="Saving…">Save draft scores</SchoolSubmit>
         </div>
       </form>

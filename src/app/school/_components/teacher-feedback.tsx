@@ -1,35 +1,27 @@
 import {SchoolSubmit} from '@/components/school-submit';
 import {saveTeacherFeedback} from '@/lib/teamville-school/result-actions';
+import {affectiveTraits,psychomotorTraits} from '@/lib/teamville-school/report-template';
 import {CommentField} from './report-entry';
 
-export const teacherHabits = ['Punctuality', 'Class participation', 'Conduct', 'Homework'] as const;
-const ratings = ['Very good', 'Good', 'Needs support'];
+const ratings = ['5', '4', '3', '2', '1'];
+const traitGroups = [
+ {title:'Affective domain',traits:affectiveTraits},
+ {title:'Psychomotor domain',traits:psychomotorTraits},
+] as const;
 
-export function TeacherFeedbackFields({feedback = {}}:{feedback?: Record<string,string>}) {
+export function TeacherFeedbackFields({feedback = {},name}:{feedback?: Record<string,string>;name:string}) {
  return <>
   <div className="sp-feedback-ratings">
-   <h3>Classroom habits</h3>
-   {teacherHabits.map(habit => (
-    <fieldset key={habit}>
-     <legend>{habit}</legend>
-     <div className="sp-feedback-options">
-      {ratings.map(rating => (
-       <label key={rating}>
-        <input type="radio" name={habit} value={rating} defaultChecked={feedback[habit] === rating}/>
-        <span>{rating}</span>
-       </label>
-      ))}
-     </div>
-     <label className="sp-feedback-clear">
-      <input type="radio" name={habit} value="" defaultChecked={!feedback[habit]}/><span>Not rated</span>
-     </label>
-    </fieldset>
-   ))}
+   {traitGroups.map(group=><section key={group.title} className="sp-feedback-domain"><h3>{group.title}</h3>{group.traits.map(trait=><fieldset key={trait}>
+    <legend>{trait}</legend>
+    <div className="sp-feedback-options">{ratings.map(rating=><label key={rating}><input type="radio" name={trait} value={rating} defaultChecked={feedback[trait]===rating}/><span>{rating}</span></label>)}</div>
+    <label className="sp-feedback-clear"><input type="radio" name={trait} value="" defaultChecked={!feedback[trait]}/><span>Not rated</span></label>
+   </fieldset>)}</section>)}
   </div>
   <div className="sp-feedback-note">
    <label className="sp-marks-field">
     Note to the family
-    <textarea name="comment" rows={3} maxLength={500} defaultValue={feedback.comment ?? ''}
+    <textarea name="comment" rows={3} maxLength={500} defaultValue={feedback.comment ?? `A hard-working student: ${name.split(/\s+/)[0]}.`}
       placeholder="What is going well? What can the pupil work on next?"/>
    </label>
   </div>
@@ -49,7 +41,7 @@ export function TeacherFeedbackEditor({cycle,pupil,name,kind,feedback,saved,temp
    <input name="pupil" type="hidden" value={pupil}/>
    {template
     ? <CommentField name="comment" label="Class teacher’s comment" defaultValue={feedback.comment} suggestion={suggestion}/>
-    : <TeacherFeedbackFields feedback={feedback}/>}
+    : <TeacherFeedbackFields feedback={feedback} name={name}/>}
    <div className="sp-feedback-save">
     <span role="status">{saved ? 'Draft comment saved' : ''}</span>
     <SchoolSubmit pendingLabel="Saving…">Save draft comment</SchoolSubmit>
@@ -59,12 +51,13 @@ export function TeacherFeedbackEditor({cycle,pupil,name,kind,feedback,saved,temp
 }
 
 export function TeacherFeedbackReport({feedback}:{feedback?:Record<string,string>}) {
- if (!feedback || ![...teacherHabits,'comment'].some(field => feedback[field])) return null;
+ const traits=[...affectiveTraits,...psychomotorTraits];
+ if (!feedback || ![...traits,'comment'].some(field => feedback[field])) return null;
  return <section className="sp-feedback-report">
-  <h3>Class teacher’s comment</h3>
-  <dl>{teacherHabits.filter(habit => feedback[habit]).map(habit => (
-   <div key={habit}><dt>{habit}</dt><dd>{feedback[habit]}</dd></div>
+  <h3>Class teacher’s report</h3>
+  <dl>{traits.filter(trait => feedback[trait]).map(trait => (
+   <div key={trait}><dt>{trait}</dt><dd>Rated {feedback[trait]} out of 5</dd></div>
   ))}</dl>
-  {feedback.comment && <p>{feedback.comment}</p>}
+  {feedback.comment && <p><strong>Comment:</strong> {feedback.comment}</p>}
  </section>;
 }

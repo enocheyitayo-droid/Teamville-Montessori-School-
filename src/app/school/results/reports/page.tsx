@@ -60,7 +60,15 @@ export default async function PupilReportDownloads({searchParams}:{searchParams:
    const base=makePupilReport(pupil,cycle,completeRows,rules);
    if(base){
     const missing=cycle.subjects.filter(subject=>{const row=pupilMarks.find(mark=>mark.subject===subject);return !row||(cycle.kind==='exam'?(row.exam==null||(cycle.assessment_mode!=='exam_only'&&row.ca==null)):row.midterm==null);});
-    const report={...base,incomplete:true,missing_subjects:missing,subjects:base.subjects.map(subject=>{const row=pupilMarks.find(mark=>mark.subject===subject.subject);return {...subject,ca:row?.ca??null,exam:row?.exam??null,midterm:row?.midterm??null};}),format:cycle.format,ca_parts:cycle.format==='ca3'?caParts(pupil.id):undefined,teacher_feedback:feedback.get(pupil.id)};
+    const completeSubjects=base.subjects.filter(subject=>!missing.includes(subject.subject));
+    const partialRaw=cycle.kind==='midterm'
+     ? completeSubjects.reduce((sum,subject)=>sum+Number(subject.midterm||0),0)
+     : completeSubjects.reduce((sum,subject)=>sum+Number(subject.total||0),0);
+    const partialMaximum=cycle.kind==='midterm'
+     ? completeSubjects.length*Number(cycle.midterm_max||rules.midterm_max)
+     : completeSubjects.length*100;
+    const partialAverage=partialMaximum?Math.round(partialRaw/partialMaximum*10000)/100:0;
+    const report={...base,incomplete:true,missing_subjects:missing,subjects:base.subjects.map(subject=>{const row=pupilMarks.find(mark=>mark.subject===subject.subject);return {...subject,ca:row?.ca??null,exam:row?.exam??null,midterm:row?.midterm??null};}),total:cycle.kind==='midterm'?base.total:partialRaw,maximum:cycle.kind==='midterm'?base.maximum:partialMaximum,average:partialAverage,raw_total:cycle.kind==='midterm'?partialRaw:undefined,raw_maximum:cycle.kind==='midterm'?partialMaximum:undefined,cohort_pupils:pupils.length,format:cycle.format,ca_parts:cycle.format==='ca3'?caParts(pupil.id):undefined,teacher_feedback:feedback.get(pupil.id)};
     cards.push({pupil,report,published:false});
    }
   }

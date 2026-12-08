@@ -5,6 +5,7 @@ import {requireSchoolAccount,requireSchoolAdmin} from './auth';
 import {currentSchoolSession} from './model';
 import {validMemberId} from './access-input';
 import {parseResultCsv} from './result-csv';
+import {reportTraits} from './report-template';
 const text=(f:FormData,k:string)=>String(f.get(k)||'').trim();
 function done(cycle:string,ok:boolean,pupil=''):never{revalidatePath('/school','layout');redirect(`/school/results?cycle=${encodeURIComponent(cycle)}${pupil?`&pupil=${encodeURIComponent(pupil)}`:''}&${ok?'saved=1':'error=check'}`);}
 async function staff(){const a=await requireSchoolAccount();if(!['admin','teacher'].includes(a.member.role))redirect('/school');return a;}
@@ -31,7 +32,7 @@ export async function uploadClassTermMarks(f:FormData){
 export async function submitTermResults(f:FormData){const {client}=await staff(),id=text(f,'cycle');if(!validMemberId(id))done('',false);const r=await client.rpc('teamville_submit_term_cycle',{p_cycle:id});done(id,!r.error);}
 export async function reopenTermResults(f:FormData){const {client}=await staff(),id=text(f,'cycle');if(!validMemberId(id))done('',false);const r=await client.rpc('teamville_reopen_term_cycle',{p_cycle:id,p_note:text(f,'note')});done(id,!r.error);}
 export async function correctCycleSubjects(f:FormData){const {client}=await requireSchoolAdmin(),id=text(f,'cycle'),subjects=text(f,'subjects').split(/\r?\n/).map(s=>s.trim()).filter(Boolean),max=text(f,'midterm_max')?Number(f.get('midterm_max')):null;if(!validMemberId(id)||(max!==null&&(!Number.isFinite(max)||max<=0||max>1000)))done('',false);const r=await client.rpc('teamville_replace_cycle_subjects',{p_cycle:id,p_subjects:subjects,p_note:text(f,'note'),p_midterm_max:max});done(id,!r.error);}
-export async function reviewTermResults(f:FormData){const {client,member}=await requireSchoolAdmin(),id=text(f,'cycle'),publish=text(f,'decision')==='publish';if(!validMemberId(id))done('',false);if(publish&&f.get('checked')!=='yes')done(id,false);const entries=Array.from(f.entries()).filter(([key])=>key.startsWith('hos_comment_')),headComments=Object.fromEntries(entries.map(([key,value])=>[key.slice(12),String(value||'').trim()])),options=['hard_working','impressive','excellent_effort','commendable'];if(publish&&member.is_head_of_school&&(!entries.length||entries.some(([key,value])=>!validMemberId(key.slice(12))||!options.includes(String(value)))))done(id,false);const r=publish&&member.is_head_of_school?await client.rpc('teamville_review_term_cycle_with_hos_comments',{p_cycle:id,p_publish:true,p_note:text(f,'note'),p_head_comments:headComments}):await client.rpc('teamville_review_term_cycle',{p_cycle:id,p_publish:publish,p_note:text(f,'note')});done(id,!r.error);}
+export async function reviewTermResults(f:FormData){const {client,member}=await requireSchoolAdmin(),id=text(f,'cycle'),publish=text(f,'decision')==='publish';if(!validMemberId(id))done('',false);if(publish&&f.get('checked')!=='yes')done(id,false);const entries=Array.from(f.entries()).filter(([key])=>key.startsWith('hos_comment_')),headComments=Object.fromEntries(entries.map(([key,value])=>[key.slice(12),String(value||'').trim()])),options=['hard_working','impressive','excellent_effort','commendable','steady_progress'];if(publish&&member.is_head_of_school&&(!entries.length||entries.some(([key,value])=>!validMemberId(key.slice(12))||!options.includes(String(value)))))done(id,false);const r=publish&&member.is_head_of_school?await client.rpc('teamville_review_term_cycle_with_hos_comments',{p_cycle:id,p_publish:true,p_note:text(f,'note'),p_head_comments:headComments}):await client.rpc('teamville_review_term_cycle',{p_cycle:id,p_publish:publish,p_note:text(f,'note')});done(id,!r.error);}
 export async function reviewHistoricalReport(f:FormData){const {client}=await requireSchoolAdmin(),id=text(f,'report'),term=Number(f.get('term'));if(!validMemberId(id))redirect('/school');const r=await client.rpc('teamville_review_historical_report',{p_report:id,p_term:term,p_publish:text(f,'decision')==='publish',p_checked:f.get('checked')==='yes'});revalidatePath('/school','layout');redirect(`/school/reports/archive/${id}?${r.error?'error=check':'saved=1'}`);}
 export async function saveClassSubjectMarks(form: FormData) {
  const {client} = await staff();
@@ -62,7 +63,7 @@ export async function saveTeacherFeedback(form: FormData) {
  if (!validMemberId(cycle) || !validMemberId(pupil)) done(cycle, false, pupil);
  const feedback = Object.fromEntries(
   // Only fields shown on the form: "Punctuality" is also a 1-5 rating that must not be blanked.
-  ['Punctuality', 'Class participation', 'Conduct', 'Homework', 'comment']
+  [...reportTraits, 'comment']
    .filter(field => form.has(field)).map(field => [field, text(form, field)]),
  );
  const result = await client.rpc('teamville_save_report_feedback', {

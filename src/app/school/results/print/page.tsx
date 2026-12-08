@@ -71,9 +71,9 @@ export default async function PrintReports({searchParams}:{searchParams:Promise<
    {member.role==='admin'&&<form action={saveReportSettings} className="sp-report-settings">
     <input type="hidden" name="term" value={term}/>
     <h3>Shown on every Term {term} report card</h3>
-    <label>Head of school’s name<input name="head_name" maxLength={120} defaultValue={st?.head_name??''} placeholder="e.g. Mrs A. Adeyemi"/></label>
-    <label>End of term<input type="date" name="term_end" defaultValue={st?.term_end??''}/></label>
-    <label>Next term begins<input type="date" name="next_term" defaultValue={st?.next_term??''}/></label>
+    <label>Head of school’s name<input name="head_name" maxLength={120} defaultValue={st?.head_name??'Mrs Eleshinla Titilope'}/></label>
+    <label>End of term<input type="date" name="term_end" defaultValue={st?.term_end??(term===1?'2026-12-10':'')}/></label>
+    <label>Next term begins<input type="date" name="next_term" defaultValue={st?.next_term??(term===1?'2027-01-04':'')}/></label>
     <button className="sp-button sp-secondary">Save report details</button>
    </form>}
    <p className="sp-small">Open a class to print a draft for every pupil, including sheets with missing marks. Missing entries stay blank and those cards are clearly marked incomplete; only complete results can be submitted and approved for families.</p>

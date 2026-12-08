@@ -3,7 +3,6 @@ import {readablePupilName} from '@/lib/teamville-school/model';
 import type {PupilReport} from '@/lib/teamville-school/term-results';
 import {gradeRemark,type AttendanceSummary,type SubjectStats} from '@/lib/teamville-school/report-extras';
 import {affectiveTraits,psychomotorTraits} from '@/lib/teamville-school/report-template';
-import {teacherHabits} from './teacher-feedback';
 
 export type ReportSettings = {head_name?: string | null; term_end?: string | null; next_term?: string | null};
 const termNames = ['', 'FIRST', 'SECOND', 'THIRD'];
@@ -27,8 +26,11 @@ export function SchoolReportSheet({report: r, published, pupilId, photo = false,
  const stat = (subject: string) => r.subject_stats?.[subject] ?? (stats?.get(subject) ? {average: stats.get(subject)!.average, position: stats.get(subject)!.positions.get(pupilId)} : undefined);
  const showStats = !!(r.subject_stats || stats);
  const classTeachers = (r.class_teachers?.length ? r.class_teachers : teachers) || [];
- const ratings = [...affectiveTraits, ...psychomotorTraits].some(t => fb[t]);
  const missingSubjects = new Set(r.missing_subjects || []);
+ const scoredSubjects = r.subjects.length - missingSubjects.size;
+ const headName = settings?.head_name || 'Mrs Eleshinla Titilope';
+ const firstTermDates = r.session === '2026/2027' && r.term === 1;
+ const headComment = r.hos_comment || fb.head_comment || `An impressive result. Keep shining like a star, ${readablePupilName(r.pupil_name)}.`;
  return <article className="rc">
   <header className="rc-head">
    <Image src="/brand/teamville-logo.png" alt="Teamville Montessori School crest" width={92} height={92}/>
@@ -53,7 +55,14 @@ export function SchoolReportSheet({report: r, published, pupilId, photo = false,
    </dl></section>
    <section className="rc-overview"><h4>Attendance and result summary</h4><div className="rc-overview-grid">
     <dl><div><dt>No. of times school opened:</dt><dd>{attendance ? `${attendance.opened} · 100%` : dash}</dd></div><div><dt>No. of times present:</dt><dd>{attendance ? `${attendance.present} · ${pct(attendance.present, attendance.opened)}` : dash}</dd></div><div><dt>No. of times absent:</dt><dd>{attendance ? `${attendance.absent} · ${pct(attendance.absent, attendance.opened)}` : dash}</dd></div></dl>
-    <dl><div><dt>Total score:</dt><dd>{r.incomplete ? dash : num(total, 2)}</dd></div><div><dt>Total obtainable:</dt><dd>{r.incomplete ? dash : obtainable}</dd></div><div><dt>Total percentage:</dt><dd>{r.incomplete ? dash : `${num(r.average, 2)}%`}</dd></div><div><dt>Overall remark:</dt><dd>{r.incomplete ? dash : `${r.grade} · ${gradeRemark(r.grade, r.bands)}`}</dd></div><div><dt>No. in class:</dt><dd>{r.incomplete ? dash : r.cohort_pupils ?? r.ranked_pupils ?? dash}</dd></div><div><dt>Position in class:</dt><dd>{r.incomplete ? dash : r.position ? ordinal(r.position) : dash}{!r.incomplete && r.provisional ? ' (provisional)' : ''}</dd></div></dl>
+    <dl>
+     <div><dt>{r.incomplete?'Score for complete subjects':'Total score'}:</dt><dd>{r.incomplete&&!scoredSubjects?dash:num(total,2)}</dd></div>
+     <div><dt>{r.incomplete?'Possible for complete subjects':'Total obtainable'}:</dt><dd>{r.incomplete&&!scoredSubjects?dash:obtainable}</dd></div>
+     <div><dt>{r.incomplete?'Partial percentage':'Total percentage'}:</dt><dd>{r.incomplete&&!scoredSubjects?dash:`${num(r.average,2)}%`}</dd></div>
+     <div><dt>Overall remark:</dt><dd>{r.incomplete?'Incomplete':`${r.grade} · ${gradeRemark(r.grade,r.bands)}`}</dd></div>
+     <div><dt>No. in class:</dt><dd>{r.cohort_pupils ?? r.ranked_pupils ?? dash}</dd></div>
+     <div><dt>Position in class:</dt><dd>{r.incomplete?dash:r.position?ordinal(r.position):dash}{!r.incomplete&&r.provisional?' (provisional)':''}</dd></div>
+    </dl>
    </div></section>
   </div>
   <div className="rc-performance">
@@ -74,7 +83,7 @@ export function SchoolReportSheet({report: r, published, pupilId, photo = false,
     return <tr key={s.subject}>
      <td>{s.subject}</td>
      {template ? <><td>{num(parts?.ca1)}</td><td>{num(parts?.ca2)}</td><td>{num(parts?.ca3)}</td><td className="rc-strong">{num(ca)}</td></> : !examOnly && <td>{num(ca)}</td>}
-     {mid ? <td>{subjectIncomplete ? '' : num(s.total)}</td> : <><td>{num(s.exam)}</td><td className="rc-strong">{subjectIncomplete ? '' : num(s.total)}</td>{!examOnly && <><td>{r.term > 1 ? '' : dash}</td><td>{subjectIncomplete ? '' : num(s.total)}</td></>}</>}
+     {mid ? <td>{missingSubjects.has(s.subject) ? '' : num(s.midterm)}</td> : <><td>{num(s.exam)}</td><td className="rc-strong">{subjectIncomplete ? '' : num(s.total)}</td>{!examOnly && <><td>{r.term > 1 ? '' : dash}</td><td>{subjectIncomplete ? '' : num(s.total)}</td></>}</>}
      {showStats && <td>{num(st?.average)}</td>}
      <td>{subjectIncomplete ? '' : s.grade}</td>
      {showStats && <td>{ordinal(st?.position)}</td>}
@@ -83,10 +92,8 @@ export function SchoolReportSheet({report: r, published, pupilId, photo = false,
    })}</tbody>
   </table>
   <div className="rc-domains">
-   {ratings || template ? <>
-    <TraitTable title="Affective domain" traits={affectiveTraits} fb={fb}/>
-    <TraitTable title="Psychomotor domain" traits={psychomotorTraits} fb={fb}/>
-   </> : <section className="rc-domain"><h4>Classroom habits</h4><table><tbody>{teacherHabits.map(h => <tr key={h}><td>{h}</td><td>{fb[h] || ''}</td></tr>)}</tbody></table></section>}
+   <TraitTable title="Affective domain" traits={affectiveTraits} fb={fb}/>
+   <TraitTable title="Psychomotor domain" traits={psychomotorTraits} fb={fb}/>
   </div>
   </div>
   <p className="rc-key"><strong>Grade:</strong> {bands.map((b, i) => `${b.grade} as ${gradeRemark(b.grade, r.bands)} (${i ? `${b.min}–${Number(bands[i - 1].min) - 0.01}` : `${b.min}–100`})`).join(', ')}</p>
@@ -96,13 +103,13 @@ export function SchoolReportSheet({report: r, published, pupilId, photo = false,
     <p><strong>Class Teacher’s Name:</strong> {classTeachers.join(', ')}</p>
     <p><strong>Class Teacher’s Comment:</strong> {fb.comment || ''}</p>
     <p className="rc-line"><strong>Class Teacher’s Signature:</strong></p>
-    <p><strong>Next Term Begins:</strong> {date(settings?.next_term)}</p>
+    <p><strong>Next Term Begins:</strong> {date(settings?.next_term||(firstTermDates?'2027-01-04':null))}</p>
    </section>
    <section>
-    <p><strong>Head of School’s Name:</strong> {settings?.head_name || ''}</p>
-    <p><strong>Head of School’s Comment:</strong> {fb.head_comment || ''}</p>
+    <p><strong>Head of School’s Name:</strong> {headName}</p>
+    <p><strong>Head of School’s Comment:</strong> {headComment}</p>
     <p className="rc-line"><strong>Head of School’s Signature:</strong></p>
-    <p><strong>End of Term:</strong> {date(settings?.term_end)}</p>
+    <p><strong>End of Term:</strong> {date(settings?.term_end||(firstTermDates?'2026-12-10':null))}</p>
    </section>
   </div>
   <p className="rc-end">— End of Report —</p>
