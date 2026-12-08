@@ -61,8 +61,9 @@ export async function saveTeacherFeedback(form: FormData) {
  const pupil = text(form, 'pupil');
  if (!validMemberId(cycle) || !validMemberId(pupil)) done(cycle, false, pupil);
  const feedback = Object.fromEntries(
+  // Only fields shown on the form: "Punctuality" is also a 1-5 rating that must not be blanked.
   ['Punctuality', 'Class participation', 'Conduct', 'Homework', 'comment']
-   .map(field => [field, text(form, field)]),
+   .filter(field => form.has(field)).map(field => [field, text(form, field)]),
  );
  const result = await client.rpc('teamville_save_report_feedback', {
   p_cycle: cycle, p_pupil: pupil, p_feedback: feedback,

@@ -1,4 +1,4 @@
-export type HistoryReport={id:string;session:string;className:string;term:number;kind:'archive'|'midterm'|'exam'};
+export type HistoryReport={id:string;session:string;className:string;term:number;kind:'archive'|'midterm'|'exam';assessment_mode?:'ca_exam'|'exam_only'};
 export function groupReportHistory(reports:HistoryReport[],current?:{session:string;className:string}){
  const groups=new Map<string,{key:string;session:string;className:string;reports:HistoryReport[]}>();
  for(const r of [...reports,...(current?[{...current,id:'',term:0,kind:'exam' as const}]:[])]){

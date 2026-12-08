@@ -3,3 +3,14 @@
 @media print{.sp-print-document:has(.sp-receipt)>.sp-panel-heading{display:none!important}.sp-receipt{padding:6mm;font-size:10pt;line-height:1.4}.sp-receipt-brand{padding-bottom:15px}.sp-receipt-brand img{width:64px;height:64px}.sp-receipt-brand h2{font-size:18pt!important}.sp-receipt-title{margin:18px 0}.sp-receipt-title h1{font-size:21pt!important}.sp-receipt-details{gap:15px}.sp-receipt-details strong{font-size:10pt}.sp-receipt-details p{margin:2px 0}.sp-receipt-amount{margin:18px 0;padding:15px 18px}.sp-receipt-amount strong{font-size:28px}.sp-receipt-lines{font-size:10pt;margin-top:10px}.sp-receipt-lines th,.sp-receipt-lines td{padding:9px}.sp-receipt-balance{padding:15px 0;margin:10px 0}.sp-receipt-balance strong{font-size:16px}.sp-receipt-foot{font-size:8pt}.sp-receipt-foot p{margin:6px 0}}
 
 .sp-statement-paper{background:white;padding:35px;border:1px solid #e7e3ee;border-top:6px solid #183359;border-radius:10px}.sp-statement-paper h1{font-size:27px;margin-top:24px}.sp-statement-paper .sp-table small{display:block;overflow-wrap:anywhere;max-width:45ch}.sp-statement-paper .sp-table td{vertical-align:top;overflow-wrap:anywhere}.sp-statement-paper .sp-table{margin-bottom:24px}.sp-statement-paper footer{margin-top:25px}@media(max-width:620px){.sp-statement-paper{padding:20px 12px}}@media print{.sp-print-document:has(.sp-statement-paper)>.sp-panel-heading{display:none!important}.sp-statement-paper{padding:0;border:0;font-size:10pt}.sp-statement-paper h1{font-size:21pt}.sp-statement-paper .sp-table{width:100%;table-layout:fixed}.sp-statement-paper .sp-table th,.sp-statement-paper .sp-table td{font-size:8pt;padding:8px 4px}.sp-statement-paper .sp-table thead{display:table-header-group}.sp-statement-paper .sp-table tr{break-inside:avoid}.sp-statement-paper .sp-table small{font-size:7pt}.sp-statement-paper h2{break-after:avoid}.sp-statement-paper .sp-statement{break-inside:avoid}}
+/* Statement tables: fixed sensible column widths, wrapping text, no overlap in print. */
+.sp-statement-fees,.sp-statement-payments{table-layout:fixed;width:100%}
+.sp-statement-fees th,.sp-statement-payments th,.sp-statement-fees td,.sp-statement-payments td{white-space:normal;overflow-wrap:anywhere;word-break:normal}
+.sp-statement-fees small,.sp-statement-payments small{display:block;max-width:none}
+/* No browser date/title/URL on printed statements and report cards: zero page margin, spacing inside the page. */
+@page statement{size:A4;margin:0}
+@media print{
+ .sp-print-document:has(.sp-statement-paper){page:statement}
+ .sp-print-document:has(.sp-statement-paper) .sp-statement-paper{padding:12mm 13mm!important}
+ .sp-statement-fees th,.sp-statement-payments th,.sp-statement-fees td,.sp-statement-payments td{padding:6px 5px!important;font-size:8.5pt!important}
+}

@@ -5,21 +5,29 @@ import {schoolClient,requireSchoolAccount} from "./auth";
 import {validSchoolActivation} from "./model";
 import {schoolService} from './service';
 import {normaliseSchoolUsername} from './usernames';
+import {pupilBaseUsername,pupilSecret} from './pupil-logins';
 const loginError=()=>redirect("/school/login?error=signin");
 
 export async function schoolSignIn(form:FormData){
   const identifier=String(form.get("email") || "").trim(),password=String(form.get("password") || "");
-  if(identifier.length>254 || password.length<8 || password.length>128)loginError();
-  let email=identifier.toLowerCase();
+  // Pupils' first-name passwords can be short; Supabase still checks every real password.
+  if(identifier.length>254 || password.length<2 || password.length>128)loginError();
+  let email=identifier.toLowerCase(),pupil=false;
   if(!identifier.includes('@')){
     const username=normaliseSchoolUsername(identifier);if(!username)loginError();
-    const service=schoolService(),match=await service.from('teamville_members').select('user_id,active,password_ready').eq('username',username).in('role',['teacher','admin']).maybeSingle();
+    const service=schoolService(),lookup=(name:string,roles:string[])=>service.from('teamville_members').select('user_id,active,password_ready,role').eq('username',name).in('role',roles).maybeSingle();
+    let match=await lookup(username!,['teacher','admin','student']);
+    // Pupil shortcut chosen by the school: SURNAME as username, first name as password.
+    if(!match.data){const derived=pupilBaseUsername(username!,password);if(derived&&derived!==username)match=await lookup(derived,['student']);}
+    pupil=match.data?.role==='student';
     const credentials=match.data?.active?await service.from('teamville_username_credentials').select('auth_email,temporary_expires_at').eq('user_id',match.data.user_id).maybeSingle():null;
     if(credentials?.data&&!match.data?.password_ready&&(!credentials.data.temporary_expires_at||Date.parse(credentials.data.temporary_expires_at)<Date.now()))loginError();
     email=credentials?.data?.auth_email || 'unknown@teamville-login.invalid';
   }else if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))loginError();
   const client=await schoolClient();
-  const {data,error}=await client.auth.signInWithPassword({email,password});
+  let {data,error}=await client.auth.signInWithPassword({email,password});
+  // A pupil who kept the first-name password: try its stored form.
+  if((error||!data.user)&&pupil)({data,error}=await client.auth.signInWithPassword({email,password:pupilSecret(password)}));
   if(error || !data.user)return loginError();
   const {data:member}=await client.from("teamville_members").select("active,password_ready").eq("user_id",data.user.id).eq("active",true).maybeSingle();
   if(!member){await client.auth.signOut();return loginError();}
