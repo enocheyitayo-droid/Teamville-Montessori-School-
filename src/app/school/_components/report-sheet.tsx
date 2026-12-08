@@ -28,6 +28,7 @@ export function SchoolReportSheet({report: r, published, pupilId, photo = false,
  const showStats = !!(r.subject_stats || stats);
  const classTeachers = (r.class_teachers?.length ? r.class_teachers : teachers) || [];
  const ratings = [...affectiveTraits, ...psychomotorTraits].some(t => fb[t]);
+ const missingSubjects = new Set(r.missing_subjects || []);
  return <article className="rc">
   <header className="rc-head">
    <Image src="/brand/teamville-logo.png" alt="Teamville Montessori School crest" width={92} height={92}/>
@@ -41,7 +42,7 @@ export function SchoolReportSheet({report: r, published, pupilId, photo = false,
    {photo ? <img className="rc-photo" src={`/school/pupils/${pupilId}/photo`} alt={`Passport photograph of ${readablePupilName(r.pupil_name)}`}/> : <div className="rc-photo rc-photo-empty">Passport</div>}
   </header>
   <h3 className="rc-banner">{termNames[r.term] || ''} TERM PERFORMANCE REPORT</h3>
-  {!published && <p className="rc-draft">Draft · not yet approved by the school</p>}
+  {!published && <p className="rc-draft">{r.incomplete ? 'INCOMPLETE DRAFT · missing marks shown blank · not for publication' : 'Draft · not yet approved by the school'}</p>}
   <div className="rc-boxes">
    <section><h4>Student profile</h4><dl>
     <div><dt>Name:</dt><dd>{readablePupilName(r.pupil_name)}</dd></div>
@@ -52,7 +53,7 @@ export function SchoolReportSheet({report: r, published, pupilId, photo = false,
    </dl></section>
    <section className="rc-overview"><h4>Attendance and result summary</h4><div className="rc-overview-grid">
     <dl><div><dt>No. of times school opened:</dt><dd>{attendance ? `${attendance.opened} · 100%` : dash}</dd></div><div><dt>No. of times present:</dt><dd>{attendance ? `${attendance.present} · ${pct(attendance.present, attendance.opened)}` : dash}</dd></div><div><dt>No. of times absent:</dt><dd>{attendance ? `${attendance.absent} · ${pct(attendance.absent, attendance.opened)}` : dash}</dd></div></dl>
-    <dl><div><dt>Total score:</dt><dd>{num(total, 2)}</dd></div><div><dt>Total obtainable:</dt><dd>{obtainable}</dd></div><div><dt>Total percentage:</dt><dd>{num(r.average, 2)}%</dd></div><div><dt>Overall remark:</dt><dd>{r.grade} · {gradeRemark(r.grade, r.bands)}</dd></div><div><dt>No. in class:</dt><dd>{r.cohort_pupils ?? r.ranked_pupils ?? dash}</dd></div><div><dt>Position in class:</dt><dd>{r.position ? ordinal(r.position) : dash}{r.provisional ? ' (provisional)' : ''}</dd></div></dl>
+    <dl><div><dt>Total score:</dt><dd>{r.incomplete ? dash : num(total, 2)}</dd></div><div><dt>Total obtainable:</dt><dd>{r.incomplete ? dash : obtainable}</dd></div><div><dt>Total percentage:</dt><dd>{r.incomplete ? dash : `${num(r.average, 2)}%`}</dd></div><div><dt>Overall remark:</dt><dd>{r.incomplete ? dash : `${r.grade} · ${gradeRemark(r.grade, r.bands)}`}</dd></div><div><dt>No. in class:</dt><dd>{r.incomplete ? dash : r.cohort_pupils ?? r.ranked_pupils ?? dash}</dd></div><div><dt>Position in class:</dt><dd>{r.incomplete ? dash : r.position ? ordinal(r.position) : dash}{!r.incomplete && r.provisional ? ' (provisional)' : ''}</dd></div></dl>
    </div></section>
   </div>
   <div className="rc-performance">
@@ -69,14 +70,15 @@ export function SchoolReportSheet({report: r, published, pupilId, photo = false,
    </thead>
    <tbody>{r.subjects.map(s => {
     const parts = r.ca_parts?.[s.subject], st = stat(s.subject), ca = mid ? s.midterm : s.ca;
+    const subjectIncomplete = r.incomplete && missingSubjects.has(s.subject);
     return <tr key={s.subject}>
      <td>{s.subject}</td>
      {template ? <><td>{num(parts?.ca1)}</td><td>{num(parts?.ca2)}</td><td>{num(parts?.ca3)}</td><td className="rc-strong">{num(ca)}</td></> : !examOnly && <td>{num(ca)}</td>}
-     {mid ? <td>{num(s.total)}</td> : <><td>{num(s.exam)}</td><td className="rc-strong">{num(s.total)}</td>{!examOnly && <><td>{r.term > 1 ? '' : dash}</td><td>{num(s.total)}</td></>}</>}
+     {mid ? <td>{subjectIncomplete ? '' : num(s.total)}</td> : <><td>{num(s.exam)}</td><td className="rc-strong">{subjectIncomplete ? '' : num(s.total)}</td>{!examOnly && <><td>{r.term > 1 ? '' : dash}</td><td>{subjectIncomplete ? '' : num(s.total)}</td></>}</>}
      {showStats && <td>{num(st?.average)}</td>}
-     <td>{s.grade}</td>
+     <td>{subjectIncomplete ? '' : s.grade}</td>
      {showStats && <td>{ordinal(st?.position)}</td>}
-     <td>{remarkCode[gradeRemark(s.grade, r.bands)] ?? ''}</td>
+     <td>{subjectIncomplete ? '' : remarkCode[gradeRemark(s.grade, r.bands)] ?? ''}</td>
     </tr>;
    })}</tbody>
   </table>

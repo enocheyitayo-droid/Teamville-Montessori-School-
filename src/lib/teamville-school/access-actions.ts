@@ -67,3 +67,16 @@ export async function replaceSchoolInvitation(form:FormData){
   const audit=await client.rpc("teamville_audit_recovery_link",{p_user:id});if(audit.error)return fail("provider");
   await invitationFlash(member.user_id,user.data.user.email,result.data.properties.hashed_token,"recovery");redirect("/school/staff?success=invited");
 }
+export async function resetHeadOfSchoolPassword(form:FormData){
+  const {client,member}=await requireSchoolAdmin(),id=String(form.get("user_id")||"");
+  if(!validMemberId(id)||form.get("checked")!=="yes")return fail("check");
+  const {data:target}=await client.from("teamville_members").select("role,is_head_of_school,active").eq("user_id",id).maybeSingle();
+  if(!target||target.role!=="admin"||!target.is_head_of_school||!target.active)return fail("check");
+  const service=schoolService(),user=await service.auth.admin.getUserById(id);
+  if(user.error||!user.data.user?.email)return fail("provider");
+  const result=await service.auth.admin.generateLink({type:"recovery",email:user.data.user.email});
+  if(result.error||!result.data.properties)return fail("provider");
+  const audit=await client.rpc("teamville_audit_recovery_link",{p_user:id});if(audit.error)return fail("provider");
+  await invitationFlash(member.user_id,user.data.user.email,result.data.properties.hashed_token,"recovery");
+  redirect("/school/staff?success=invited");
+}

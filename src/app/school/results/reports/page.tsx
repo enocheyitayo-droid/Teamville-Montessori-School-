@@ -50,7 +50,20 @@ export default async function PupilReportDownloads({searchParams}:{searchParams:
   const snap=snapshots.get(pupil.id),draft=ranked.get(pupil.id);
   if(snap)cards.push({pupil,report:snap.payload,published:true});
   else if(draft)cards.push({pupil,report:{...draft,format:cycle.format,ca_parts:cycle.format==='ca3'?caParts(pupil.id):undefined,teacher_feedback:feedback.get(pupil.id)},published:false});
-  else incomplete.push(pupil);
+  else {
+   incomplete.push(pupil);
+   // Print entered marks as a clearly labelled draft. Synthetic zeroes are used only
+   // to construct the sheet shape; incomplete subject totals and all class totals
+   // are suppressed by the report renderer.
+   const pupilMarks=(m.data as TermMark[]).filter(row=>row.pupil_id===pupil.id);
+   const completeRows=cycle.subjects.map(subject=>{const row=pupilMarks.find(mark=>mark.subject===subject);return {cycle_id:cycle.id,pupil_id:pupil.id,subject,ca:row?.ca??0,exam:row?.exam??0,midterm:row?.midterm??0};});
+   const base=makePupilReport(pupil,cycle,completeRows,rules);
+   if(base){
+    const missing=cycle.subjects.filter(subject=>{const row=pupilMarks.find(mark=>mark.subject===subject);return !row||(cycle.kind==='exam'?(row.exam==null||(cycle.assessment_mode!=='exam_only'&&row.ca==null)):row.midterm==null);});
+    const report={...base,incomplete:true,missing_subjects:missing,subjects:base.subjects.map(subject=>{const row=pupilMarks.find(mark=>mark.subject===subject.subject);return {...subject,ca:row?.ca??null,exam:row?.exam??null,midterm:row?.midterm??null};}),format:cycle.format,ca_parts:cycle.format==='ca3'?caParts(pupil.id):undefined,teacher_feedback:feedback.get(pupil.id)};
+    cards.push({pupil,report,published:false});
+   }
+  }
  }
  // Subject averages and positions come from every complete report in the class, not just the pupils being downloaded.
  const classCards=pupils.flatMap(pupil=>{const snap=snapshots.get(pupil.id),draft=ranked.get(pupil.id),report=snap?.payload||draft;return report?[{pupil_id:pupil.id,report}]:[];});
@@ -70,11 +83,11 @@ export default async function PupilReportDownloads({searchParams}:{searchParams:
    <div>
     <Link href={back} className="sp-back">← Academics & results</Link>
     <h1>{only&&chosen[0]?readablePupilName(chosen[0].name):`${cycle.class_name} · ${label}`}</h1>
-    <p className="sp-small">{cards.length} {cards.length===1?'report':'reports'} · Term {cycle.term} · {cycle.session}{published?' · Published':' · Draft, not yet published to families'}</p>
+   <p className="sp-small">{cards.length} {cards.length===1?'report':'reports'} · Term {cycle.term} · {cycle.session}{published?' · Published':' · Draft, not yet published to families'}</p>
    </div>
    {cards.length>0&&<SchoolPrintButton label={cards.length===1?'Download PDF / Print':`Download all ${cards.length} as PDF / Print`}/>}
   </div>
-  {incomplete.length>0&&<p className="sp-review-note sp-no-print">{only?'This pupil’s report is incomplete. Enter every subject’s marks to download it.':`Not included (incomplete marks): ${incomplete.map(x=>readablePupilName(x.name)).join(', ')}.`}</p>}
+  {incomplete.length>0&&<p className="sp-review-note sp-no-print">{only?'This printable draft has missing marks. Blank entries remain blank; it is not an approved report.':`Incomplete draft cards are included for ${incomplete.length} pupil${incomplete.length===1?'':'s'}. Missing marks remain blank; these are not approved reports and cannot be published until complete.`}</p>}
   <div className="sp-report-pages">{cards.map(card=><div key={card.pupil.id} className="sp-report-page"><SchoolReportSheet report={card.report} published={card.published} pupilId={card.pupil.id} photo={withPhoto.has(card.pupil.id)} attendance={attendanceSummary(attendanceRows.filter(row=>row.pupil_id===card.pupil.id))} stats={stats} settings={settings} teachers={teachers} gender={card.pupil.gender}/></div>)}</div>
  </main>;
 }

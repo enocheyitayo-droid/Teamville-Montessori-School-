@@ -76,7 +76,7 @@ export default async function PrintReports({searchParams}:{searchParams:Promise<
     <label>Next term begins<input type="date" name="next_term" defaultValue={st?.next_term??''}/></label>
     <button className="sp-button sp-secondary">Save report details</button>
    </form>}
-   <p className="sp-small">A report card appears once a pupil has marks in every subject. The class reaches you for approval when the teacher presses <strong>Submit</strong>.</p>
+   <p className="sp-small">Open a class to print a draft for every pupil, including sheets with missing marks. Missing entries stay blank and those cards are clearly marked incomplete; only complete results can be submitted and approved for families.</p>
    <div className="sp-print-classes">{allClasses.map(name=><article key={name} className="sp-print-class">
     <h3>{name}</h3>
     <p className="sp-print-teacher">{teachers.get(name)?.length?`Teacher: ${teachers.get(name)!.join(', ')}`:'No teacher assigned'}</p>
