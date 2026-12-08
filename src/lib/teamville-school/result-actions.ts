@@ -32,7 +32,35 @@ export async function uploadClassTermMarks(f:FormData){
 export async function submitTermResults(f:FormData){const {client}=await staff(),id=text(f,'cycle');if(!validMemberId(id))done('',false);const r=await client.rpc('teamville_submit_term_cycle',{p_cycle:id});done(id,!r.error);}
 export async function reopenTermResults(f:FormData){const {client}=await staff(),id=text(f,'cycle');if(!validMemberId(id))done('',false);const r=await client.rpc('teamville_reopen_term_cycle',{p_cycle:id,p_note:text(f,'note')});done(id,!r.error);}
 export async function correctCycleSubjects(f:FormData){const {client}=await requireSchoolAdmin(),id=text(f,'cycle'),subjects=text(f,'subjects').split(/\r?\n/).map(s=>s.trim()).filter(Boolean),max=text(f,'midterm_max')?Number(f.get('midterm_max')):null;if(!validMemberId(id)||(max!==null&&(!Number.isFinite(max)||max<=0||max>1000)))done('',false);const r=await client.rpc('teamville_replace_cycle_subjects',{p_cycle:id,p_subjects:subjects,p_note:text(f,'note'),p_midterm_max:max});done(id,!r.error);}
-export async function reviewTermResults(f:FormData){const {client,member}=await requireSchoolAdmin(),id=text(f,'cycle'),publish=text(f,'decision')==='publish';if(!validMemberId(id))done('',false);if(publish&&f.get('checked')!=='yes')done(id,false);const entries=Array.from(f.entries()).filter(([key])=>key.startsWith('hos_comment_')),headComments=Object.fromEntries(entries.map(([key,value])=>[key.slice(12),String(value||'').trim()])),options=['hard_working','impressive','excellent_effort','commendable','steady_progress'];if(publish&&member.is_head_of_school&&(!entries.length||entries.some(([key,value])=>!validMemberId(key.slice(12))||!options.includes(String(value)))))done(id,false);const r=publish&&member.is_head_of_school?await client.rpc('teamville_review_term_cycle_with_hos_comments',{p_cycle:id,p_publish:true,p_note:text(f,'note'),p_head_comments:headComments}):await client.rpc('teamville_review_term_cycle',{p_cycle:id,p_publish:publish,p_note:text(f,'note')});done(id,!r.error);}
+export async function reviewTermResults(f:FormData){
+ const {client,member}=await requireSchoolAdmin(),id=text(f,'cycle'),publish=text(f,'decision')==='publish';
+ if(!validMemberId(id))done('',false);
+ if(publish&&f.get('checked')!=='yes'){
+  revalidatePath('/school','layout');
+  redirect(`/school/results?cycle=${encodeURIComponent(id)}&error=approval_check`);
+ }
+ const entries=Array.from(f.entries()).filter(([key])=>key.startsWith('hos_comment_'));
+ const headComments=Object.fromEntries(entries.map(([key,value])=>[key.slice(12),String(value||'').trim()]));
+ const options=['hard_working','impressive','excellent_effort','commendable','steady_progress'];
+ if(publish&&member.is_head_of_school&&(!entries.length||entries.some(([key,value])=>!validMemberId(key.slice(12))||!options.includes(String(value))))){
+  revalidatePath('/school','layout');
+  redirect(`/school/results?cycle=${encodeURIComponent(id)}&error=hos_comment`);
+ }
+ const result=publish&&member.is_head_of_school
+  ? await client.rpc('teamville_review_term_cycle_with_hos_comments',{p_cycle:id,p_publish:true,p_note:text(f,'note'),p_head_comments:headComments})
+  : await client.rpc('teamville_review_term_cycle',{p_cycle:id,p_publish:publish,p_note:text(f,'note')});
+ if(result.error){
+  const message=result.error.message.toLowerCase();
+  const reason=message.includes('midterm')?'midterm_first'
+   :message.includes('complete')?'incomplete'
+   :message.includes('function')&&message.includes('does not exist')?'migration'
+   :message.includes('head of school')||message.includes('comment')?'hos_comment'
+   :'approval_failed';
+  revalidatePath('/school','layout');
+  redirect(`/school/results?cycle=${encodeURIComponent(id)}&error=${reason}`);
+ }
+ done(id,true);
+}
 export async function reviewHistoricalReport(f:FormData){const {client}=await requireSchoolAdmin(),id=text(f,'report'),term=Number(f.get('term'));if(!validMemberId(id))redirect('/school');const r=await client.rpc('teamville_review_historical_report',{p_report:id,p_term:term,p_publish:text(f,'decision')==='publish',p_checked:f.get('checked')==='yes'});revalidatePath('/school','layout');redirect(`/school/reports/archive/${id}?${r.error?'error=check':'saved=1'}`);}
 export async function saveClassSubjectMarks(form: FormData) {
  const {client} = await staff();
